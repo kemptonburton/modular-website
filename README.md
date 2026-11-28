@@ -96,8 +96,9 @@ areas directory in its navigation. Sites retain full control of custom routes.
 ```
 
 Only use an override when behavior or presentation intentionally differs by site.
-Generic fixes belong in this library. Keep generated paths in the consuming site's
-`.gitignore`, except declared overrides, which must be tracked. Files outside the
+Generic fixes belong in this library. Preparation maintains a marked block of
+literal generated paths in the consuming site's `.gitignore`, except declared
+overrides, which must be tracked. Commit that block with dependency updates. Files outside the
 manifest are always site-owned. `modular-website origin src/path/to/file` identifies
 the owner of a framework path.
 

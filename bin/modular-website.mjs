@@ -57,6 +57,18 @@ export async function prepareWebsite(root = process.cwd(), {sourceRoot = package
     if (current && digest(current) !== previousHash) throw new Error(`Modified obsolete framework file: ${relative}`);
     if (current) planned.push({relative, destination, source: null});
   }
+  // Keep new package files ignored automatically, including Astro route names
+  // containing brackets, which have special meaning in Git ignore patterns.
+  const ignoreFile = path.join(root, '.gitignore');
+  const currentIgnore = (await readOptional(ignoreFile))?.toString() ?? '';
+  const start = '# BEGIN modular-website generated files';
+  const end = '# END modular-website generated files';
+  const escapePattern = relative => '/' + [...relative].map(char => '[]*?!# \\'.includes(char) ? '\\' + char : char).join('');
+  const ignoreBlock = [start, '/.modular-website-state.json', ...Object.keys(next).sort().map(escapePattern), end].join('\n');
+  const previousBlock = new RegExp(`${start}[\\s\\S]*?${end}\\n?`, 'g');
+  const baseIgnore = currentIgnore.replace(previousBlock, '').trimEnd();
+  const nextIgnore = (baseIgnore ? baseIgnore + '\n\n' : '') + ignoreBlock + '\n';
+  if (currentIgnore !== nextIgnore) planned.push({relative: '.gitignore', destination: ignoreFile, source: Buffer.from(nextIgnore)});
   if (check && planned.length) throw new Error(`Framework files need preparation: ${planned.map(file => file.relative).join(', ')}`);
   if (!check) {
     for (const {destination, source} of planned) {

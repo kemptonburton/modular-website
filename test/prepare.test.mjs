@@ -20,7 +20,7 @@ async function fixture(t, overrides = []) {
 
 test('prepares a clean site, verifies it, and updates unchanged generated files', async t => {
   const f = await fixture(t);
-  assert.equal((await prepareWebsite(f.site, f)).changed, 1);
+  assert.equal((await prepareWebsite(f.site, f)).generated, 1);
   assert.equal((await prepareWebsite(f.site, {...f, check:true})).changed, 0);
   await fs.writeFile(path.join(f.sourceRoot, 'framework/src/shared.ts'), 'shared v2');
   await assert.rejects(prepareWebsite(f.site, {...f, check:true}), /need preparation/);
@@ -80,4 +80,17 @@ test('optional route groups can be disabled without deleting a site override', a
   await prepareWebsite(f.site, f);
   await assert.rejects(fs.stat(path.join(f.site, 'src/pages/docs/index.astro')), {code:'ENOENT'});
   assert.equal(await fs.readFile(f.output, 'utf8'), 'site-owned');
+});
+
+test('preparation maintains literal Git ignore patterns for dynamic routes', async t => {
+  const f = await fixture(t);
+  await fs.mkdir(path.join(f.sourceRoot, 'framework/src/pages'), {recursive:true});
+  await fs.writeFile(path.join(f.sourceRoot, 'framework/src/pages/[slug].astro'), 'Post');
+  await fs.writeFile(path.join(f.sourceRoot, 'framework-files.json'), '["src/shared.ts","src/pages/[slug].astro"]');
+  await fs.writeFile(path.join(f.site, '.gitignore'), '/node_modules\n');
+  await prepareWebsite(f.site, f);
+  const ignore = await fs.readFile(path.join(f.site, '.gitignore'), 'utf8');
+  assert.ok(ignore.startsWith('/node_modules\n'));
+  assert.ok(ignore.includes('/src/pages/\\[slug\\].astro'));
+  await prepareWebsite(f.site, {...f, check:true});
 });
