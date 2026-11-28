@@ -67,3 +67,17 @@ test('rejects escaping paths and missing overrides before writing', async t => {
   await fs.writeFile(path.join(f.site, 'modular-website.json'), '{"overrides":["src/shared.ts"]}');
   await assert.rejects(prepareWebsite(f.site, f), /Missing site override/);
 });
+
+test('optional route groups can be disabled without deleting a site override', async t => {
+  const f = await fixture(t, ['src/shared.ts']);
+  await fs.mkdir(path.dirname(f.output), {recursive:true});
+  await fs.writeFile(f.output, 'site-owned');
+  await fs.mkdir(path.join(f.sourceRoot, 'framework/src/pages/docs'), {recursive:true});
+  await fs.writeFile(path.join(f.sourceRoot, 'framework/src/pages/docs/index.astro'), 'Docs');
+  await fs.writeFile(path.join(f.sourceRoot, 'framework-files.json'), '["src/shared.ts","src/pages/docs/index.astro"]');
+  await prepareWebsite(f.site, f);
+  await fs.writeFile(path.join(f.site, 'modular-website.json'), '{"overrides":["src/shared.ts"],"features":{"docs":false}}');
+  await prepareWebsite(f.site, f);
+  await assert.rejects(fs.stat(path.join(f.site, 'src/pages/docs/index.astro')), {code:'ENOENT'});
+  assert.equal(await fs.readFile(f.output, 'utf8'), 'site-owned');
+});

@@ -40,10 +40,11 @@ Install a pinned framework commit in the website's `package.json`:
 ```json
 {
   "dependencies": {
-    "@kemptonburton/modular-website": "github:kemptonburton/modular-website#FULL_COMMIT_SHA"
+    "@kemptonburton/modular-website": "git+https://github.com/kemptonburton/modular-website.git#FULL_COMMIT_SHA"
   },
   "scripts": {
     "framework:prepare": "modular-website prepare",
+    "postinstall": "npm run framework:prepare",
     "predev": "npm run framework:prepare",
     "dev": "node scripts/dev-server.mjs",
     "prebuild": "npm run framework:prepare",
@@ -56,8 +57,9 @@ Install a pinned framework commit in the website's `package.json`:
 
 Use Node.js 22 or later and the Astro/React dependencies declared by the consuming
 website. Commit `package-lock.json`; a clean checkout uses `npm ci`, followed by
-`npm run check`, `npm run build`, or `npm run dev`. The pre-hooks prepare the shared
-files before Astro starts.
+`npm run check`, `npm run build`, or `npm run dev`. The postinstall hook and
+pre-hooks prepare the shared files before Astro starts, including when a product
+repository launches the website menu directly.
 
 Astro discovers routes and content through the consuming site's filesystem. The
 `prepare` command therefore materializes package-owned source files into the site's
