@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Framework files are generated and Git-ignored in consuming sites. Include
+ * them explicitly so Tailwind still emits their utility classes. */
+@source "../";
 
 @theme inline {
   --font-sans: "Manrope", ui-sans-serif, sans-serif;
