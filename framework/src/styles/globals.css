@@ -2,6 +2,7 @@
 /* Framework files are generated and Git-ignored in consuming sites. Include
  * them explicitly so Tailwind still emits their utility classes. */
 @source "../";
+@source "../../node_modules/@kemptonburton/modular-website/framework/src";
 
 @theme inline {
   --font-sans: "Manrope", ui-sans-serif, sans-serif;
