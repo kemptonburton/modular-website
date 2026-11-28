@@ -1,0 +1,24 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="Not found" description="The page you requested could not be found.">
+  <section class="page-shell page-stack not-found-page">
+    <p class="eyebrow">404 / Not found</p>
+    <h1 class="display-title">That link doesn’t lead anywhere.</h1>
+    <p class="lede">It may point to an unpublished document, an API route that is not available here, or a page that has moved.</p>
+    <div class="not-found-links">
+      <a href="/docs">Documentation <span aria-hidden="true">→</span></a>
+      <a href="/areas">Explore areas <span aria-hidden="true">→</span></a>
+      <a href="/posts">Read posts <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .not-found-page { max-width: 60rem; padding-top: clamp(5rem, 14vh, 10rem); padding-bottom: clamp(5rem, 14vh, 10rem); }
+  .not-found-page .lede { margin-top: 1.4rem; }
+  .not-found-links { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 2rem; }
+  .not-found-links a { display: inline-flex; align-items: center; gap: .7rem; border: 1px solid var(--border); border-radius: .7rem; padding: .7rem .9rem; color: var(--foreground); font-size: .84rem; font-weight: 650; }
+  .not-found-links a:hover { background: var(--accent); }
+</style>

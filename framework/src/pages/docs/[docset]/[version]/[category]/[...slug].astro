@@ -1,0 +1,96 @@
+---
+import { getCollection, render } from "astro:content";
+import DocsLayout from "../../../../../layouts/DocsLayout.astro";
+import LegacyDocRedirect from "../../../../../components/docs/LegacyDocRedirect.astro";
+import redirectRules from "../../../../../../resources/doc-redirects.mjs";
+import { createDocRedirectPaths } from "../../../../../core/content/docRedirects.mjs";
+import {
+  buildCategoryUrl,
+  buildDocUrl,
+  buildDocsVersionOptions,
+  buildNavSections,
+  getDocCategories,
+  getDocs,
+  getDocsets,
+  getDocsVersionDisplayLabel,
+  getDocVersions,
+  prettyCategoryName,
+} from "../../../../../core/content/docs";
+import { getDocsetConfig } from "../../../../../core/config/site";
+
+import { prettyDocTitle, slugifySegment } from "../../../../../lib/content";
+import { getCategoryCoverage, getDocsCoverage } from "../../../../../core/content/docsCoverage";
+
+export async function getStaticPaths() {
+  const docs = await getCollection("docs");
+  const docPaths = [];
+  for (const docset of getDocsets()) {
+    const versions = getDocVersions(docs, docset.id);
+    for (const version of versions) {
+      for (const category of getDocCategories(docs, docset.id, version)) {
+        const versionDocs = getDocs(docs, docset.id, category, version);
+        const navSections = buildNavSections(docs, docset.id, version, category);
+        for (const entry of versionDocs) {
+          docPaths.push({
+            params: { docset: docset.id, category, version, slug: entry.ref.slug },
+            props: {
+              docsetId: docset.id,
+              category,
+              version,
+              doc: entry.doc,
+              navSections,
+              versions,
+              currentSlug: entry.ref.slug,
+              versionOptions: [] as Array<{label: string; href: string}>,
+            },
+          });
+        }
+      }
+    }
+  }
+
+  const available = new Set(docPaths.map(({params}) => buildDocUrl(params.docset, params.version, params.category, params.slug)));
+  for (const entry of docPaths) {
+    entry.props.versionOptions = buildDocsVersionOptions(entry.props.versions, (version) => {
+      const href = buildDocUrl(entry.params.docset, version, entry.params.category, entry.params.slug);
+      return available.has(href) ? href : buildCategoryUrl(entry.params.docset, version, entry.params.category);
+    });
+  }
+  const aliases = createDocRedirectPaths(docPaths, redirectRules, (docset, version, reference) => {
+    const [pathname, anchor] = reference.split("#");
+    const [category, ...segments] = pathname.split("/");
+    const slug = segments.map(slugifySegment).join("/");
+    return {
+      params: { docset, version, category, slug },
+      href: buildDocUrl(docset, version, category, slug) + (anchor ? `#${anchor}` : ""),
+    };
+  });
+  return [...docPaths, ...aliases.map(entry => ({...entry, props: {...entry.props, versionOptions: [] as Array<{label: string; href: string}>}}))];
+}
+
+const { docsetId, category, version, doc, navSections, currentSlug, legacyRedirect, versionOptions = [] } = Astro.props;
+const versionLabel = legacyRedirect ? "" : getDocsVersionDisplayLabel(version ?? "");
+const coverageLabel = legacyRedirect ? "" : getCategoryCoverage(await getDocsCoverage(docsetId, version), category)
+  .map((item) => `${item.label} ${item.version}`)
+  .join(" · ");
+const { Content, headings } = legacyRedirect ? { Content: null, headings: [] } : await render(doc);
+---
+
+{legacyRedirect ? <LegacyDocRedirect redirect={legacyRedirect} /> : <DocsLayout
+  title={prettyDocTitle(doc.id, doc.data.title)}
+  summary={doc.data.summary}
+  categoryLabel={prettyCategoryName(category)}
+  versionLabel={versionLabel}
+  categoryHref={buildCategoryUrl(docsetId, version, category)}
+  sourceDocPath={doc.id}
+  persistKey={`${docsetId}-${version}-${category}`}
+  navSections={navSections}
+  currentSlug={currentSlug}
+  versionOptions={versionOptions}
+  headings={headings}
+  coverageLabel={coverageLabel}
+  status={doc.data.status}
+  areaId={getDocsetConfig(docsetId)?.area}
+>
+  {Content && <Content />}
+</DocsLayout>}

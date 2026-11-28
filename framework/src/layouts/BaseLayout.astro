@@ -1,0 +1,745 @@
+---
+import { getCollection } from "astro:content";
+import SearchDialog from "../components/docs/SearchDialog";
+import SiteFooter from "../components/navigation/SiteFooter.astro";
+import { ClientRouter } from "astro:transitions";
+import "../styles/globals.css";
+import "../styles/portfolio.css";
+import "../styles/page-rails.css";
+import "../styles/reading-navigation.css";
+import "../styles/markdown.css";
+import ImageViewer from "../components/markdown/ImageViewer.astro";
+import MermaidDiagrams from "../components/markdown/MermaidDiagrams.astro";
+import UpdatesSection from "../components/posts/UpdatesSection.astro";
+import { getPublishedPosts, postUrl } from "../core/content/posts";
+import { getPublishedUpdates } from "../core/content/updates";
+import siteConfig, { getAreaConfig } from "../core/config/site";
+import { getDocsSearchItems } from "../core/content/docsSearch";
+import { contentAssetUrl } from "../lib/content";
+import { areaAssetId, areaCategoryUrl, areaTitle, areaUrl, getAreaCategories, getAreaEntries } from "../core/content/areas";
+
+interface Props {
+  title?: string;
+  description?: string;
+  marketing?: boolean;
+  marketingSearch?: boolean;
+  areaId?: string;
+  docsStyle?: "standard" | "minimal";
+  brandMarkSrc?: string;
+  marketingNav?: Array<{ label: string; href: string }>;
+  marketingCta?: { label: string; href: string };
+}
+
+const {
+  title = siteConfig.brand.name,
+  description = siteConfig.brand.description ?? `${siteConfig.brand.name} site.`,
+  marketing = false,
+  marketingSearch = false,
+  areaId,
+  docsStyle,
+  brandMarkSrc,
+  marketingNav = [],
+  marketingCta,
+} = Astro.props;
+
+const headerConfig = (areaId ? getAreaConfig(areaId)?.header : undefined) ?? siteConfig.header;
+const personalHeader = !(areaId && getAreaConfig(areaId)?.header);
+const shellLabel = headerConfig?.label ?? siteConfig.brand.name;
+const brandHref = headerConfig?.href ?? (areaId ? areaUrl(areaId) : "/");
+const overlayHeader = marketing && headerConfig?.landingStyle === "overlay";
+const shellMark = headerConfig?.mark ?? siteConfig.brand.shortName ?? siteConfig.brand.name.slice(0, 2).toUpperCase();
+const shellImage = brandMarkSrc ?? (headerConfig?.image
+  ? contentAssetUrl("areas", areaAssetId(areaId ?? ""), headerConfig.image)
+  : undefined);
+const pageTitle = headerConfig?.tab?.title ?? (title === shellLabel ? title : `${title} | ${shellLabel}`);
+const tabIcon = headerConfig?.tab?.icon
+  ? contentAssetUrl("areas", areaAssetId(areaId ?? ""), headerConfig.tab.icon)
+  : shellImage;
+const currentPath = Astro.url.pathname;
+const rawNavItems: Array<{ label: string; href: string; activePrefix?: string }> = headerConfig?.navigation ?? (marketing ? marketingNav : []);
+const categories = getAreaCategories();
+const categoryNavItems = categories.map((category) => ({ label: category.title, href: areaCategoryUrl(category.id) }));
+const baseNavItems = personalHeader ? rawNavItems.filter((item) => !categoryNavItems.some((category) => category.href === item.href)) : rawNavItems;
+const areasNavIndex = baseNavItems.findIndex((item) => item.href === "/areas");
+const navigation: typeof rawNavItems = personalHeader
+  ? [...baseNavItems.slice(0, areasNavIndex + 1), ...categoryNavItems, ...baseNavItems.slice(areasNavIndex + 1)]
+  : baseNavItems;
+const currentArea = getAreaConfig(currentPath.split("/")[1] === "areas" ? currentPath.split("/")[2] : "");
+const activeAreaNav = personalHeader ? undefined : navigation
+  .filter(item => currentPath === (item.activePrefix ?? item.href) || currentPath.startsWith(`${item.activePrefix ?? item.href}/`))
+  .sort((a, b) => (b.activePrefix ?? b.href).length - (a.activePrefix ?? a.href).length)[0];
+const topNavItems = navigation.map((item) => ({
+  ...item,
+  isActive: !personalHeader ? item === activeAreaNav : item.href === "/areas"
+    ? currentPath === "/" || currentPath.replace(/\/$/, "") === "/areas"
+    : personalHeader && currentArea && item.href === areaCategoryUrl(currentArea.category)
+    ? true
+    : (item.activePrefix ?? item.href) === "/"
+    ? currentPath === "/"
+    : currentPath === (item.activePrefix ?? item.href) || currentPath.startsWith(`${item.activePrefix ?? item.href}/`),
+}));
+const allAreaEntries = await getCollection("areas");
+const posts = await getPublishedPosts();
+const updates = await getPublishedUpdates();
+const footerAreas = (siteConfig.areas ?? []).slice(0, 5).map((area) => ({ id: area.id, title: area.title }));
+const docsSearchItems = await getDocsSearchItems();
+const areaSearchItems = (siteConfig.areas ?? []).flatMap((area) =>
+  getAreaEntries(allAreaEntries, area.id).map(({ entry, ref }) => ({
+    title: areaTitle(entry),
+    href: areaUrl(ref.area, ref.slug),
+    group: area.title,
+    keywords: [area.id, ...(area.badges ?? []), entry.data.summary ?? ""],
+  })),
+);
+const searchItems = headerConfig?.search?.scope === "docs"
+  ? docsSearchItems
+  : [
+    { title: "Areas", href: "/areas", group: "Site", keywords: ["projects", "trips", "notes"] },
+    ...categories.map((category) => ({ title: category.title, href: areaCategoryUrl(category.id), group: "Categories", keywords: [category.id, category.summary ?? ""] })),
+    { title: "Recent", href: "/recent", group: "Site", keywords: ["changes", "updates", "new"] },
+    { title: "Posts", href: "/posts", group: "Site", keywords: ["blog", "news", "updates"] },
+    ...posts.map(post => ({ title: post.data.title, href: postUrl(post.id, post.data.area), group: "Posts", keywords: [post.data.summary ?? "", post.data.area ?? "general", ...post.data.tags] })),
+    { title: "About", href: "/about", group: "Site", keywords: ["personal", "website"] },
+    ...areaSearchItems,
+    ...docsSearchItems,
+  ];
+---
+
+<!doctype html>
+<html lang="en" transition:name="root" transition:animate="none">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="description" content={description} />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{pageTitle}</title>
+    {tabIcon && <link rel="icon" href={tabIcon} />}
+    <ClientRouter />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script is:inline>
+      const THEME_KEY = "theme";
+      const storedTheme = localStorage.getItem(THEME_KEY);
+      document.documentElement.dataset.theme = storedTheme === "light" ? "light" : "dark";
+    </script>
+  </head>
+  <body id="top" data-docs-style={docsStyle} class:list={["flex min-h-[100svh] flex-col", overlayHeader && "landing-shell"]}>
+    <header class:list={["site-header sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur", personalHeader && "personal-header", marketing && "marketing-header", overlayHeader && "site-header-overlay"]}>
+      <div class="page-shell">
+        <div class="grid h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:gap-4">
+          <a
+            class="group flex items-center gap-3 rounded-md px-1 py-1 transition"
+            href={brandHref}
+            aria-label={`${shellLabel} home`}
+          >
+            {shellImage ? (
+              <img class:list={["size-8", personalHeader ? "rounded-full object-cover object-[65%_50%]" : "object-contain"]} src={shellImage} alt="" width="32" height="32" />
+            ) : (
+              <span class:list={["bg-primary text-primary-foreground font-display inline-flex size-7 items-center justify-center rounded-md text-xs font-bold tracking-[0.18em]", personalHeader && "personal-monogram"]}>
+                {shellMark}
+              </span>
+            )}
+            <span class:list={["space-y-0.5", "hidden sm:block"]}>
+              <span class="font-display block text-sm font-semibold tracking-tight">{shellLabel}</span>
+            </span>
+          </a>
+          <div class="flex min-w-0 items-center justify-center gap-4">
+            <nav aria-label="Main navigation" class:list={["items-center gap-5 whitespace-nowrap", overlayHeader ? "flex" : "hidden lg:flex"]}>
+              {topNavItems.map((item) => (
+                <a
+                  class:list={[
+                    "text-sm font-medium transition-colors hover:text-foreground",
+                    item.isActive ? "text-foreground/90" : "text-muted-foreground",
+                  ]}
+                  href={item.href}
+                  aria-current={item.isActive ? "page" : undefined}
+                >
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+            {headerConfig?.search && !personalHeader && <div class:list={[overlayHeader ? "landing-search" : "hidden xl:w-[290px]", (!marketing || marketingSearch) && "xl:block"]}>
+              <SearchDialog client:load items={searchItems} label={headerConfig.search.label ?? "Search"} compact={overlayHeader} inverse={overlayHeader} />
+            </div>}
+            <div class="header-tools min-w-0"><slot name="header-tools" /></div>
+          </div>
+          <div class="flex items-center justify-end gap-2">
+            {headerConfig?.search && (personalHeader || !overlayHeader) && <div class:list={[!personalHeader && "xl:hidden"]}><SearchDialog client:load items={searchItems} label={headerConfig.search.label ?? "Search"} compact /></div>}
+            {marketing && marketingCta && (
+              <a class="hidden h-9 items-center border border-border px-4 text-xs font-semibold transition hover:border-foreground/40 hover:bg-accent sm:inline-flex" href={marketingCta.href}>
+                {marketingCta.label} <span class="ml-3" aria-hidden="true">→</span>
+              </a>
+            )}
+            {!marketing && (
+              <button
+                class="theme-toggle border-border bg-card text-foreground inline-flex size-9 items-center justify-center rounded-lg border transition hover:bg-accent"
+                type="button"
+                aria-label="Toggle dark mode"
+                aria-pressed="true"
+                data-theme-toggle
+              >
+                <span class="theme-toggle-icon theme-toggle-icon-sun" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false">
+                    <circle cx="12" cy="12" r="4"></circle>
+                    <path d="M12 2v2.5"></path>
+                    <path d="M12 19.5V22"></path>
+                    <path d="M4.93 4.93 6.7 6.7"></path>
+                    <path d="M17.3 17.3 19.07 19.07"></path>
+                    <path d="M2 12h2.5"></path>
+                    <path d="M19.5 12H22"></path>
+                    <path d="M4.93 19.07 6.7 17.3"></path>
+                    <path d="M17.3 6.7 19.07 4.93"></path>
+                  </svg>
+                </span>
+                <span class="theme-toggle-icon theme-toggle-icon-moon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false">
+                    <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path>
+                  </svg>
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+        {personalHeader && <nav aria-label="Mobile navigation" class="flex gap-5 overflow-x-auto pb-3 text-sm whitespace-nowrap lg:hidden">
+          {topNavItems.map((item) => (
+            <a href={item.href} aria-current={item.isActive ? "page" : undefined} class:list={["shrink-0 font-medium", item.isActive ? "text-foreground" : "text-muted-foreground"]}>{item.label}</a>
+          ))}
+        </nav>}
+      </div>
+    </header>
+    <main class="relative z-10 min-h-0 flex-1">
+      <slot />
+      {marketing && areaId && currentPath.replace(/\/$/, "") === areaUrl(areaId) && updates.some(update => update.area === areaId) && <div class="page-shell pb-16"><UpdatesSection area={areaId} /></div>}
+    </main>
+    <SiteFooter areas={footerAreas} updates={updates.slice(0, 3)} />
+    <script is:inline>
+      const themeStorageKey = "theme";
+      const getTheme = () => (localStorage.getItem(themeStorageKey) === "light" ? "light" : "dark");
+      const applyTheme = (theme) => {
+        document.documentElement.dataset.theme = theme;
+      };
+      const syncThemeButtons = () => {
+        const isDark = document.documentElement.dataset.theme === "dark";
+        document.querySelectorAll("[data-theme-toggle]").forEach((toggle) => {
+          toggle.setAttribute("aria-label", isDark ? "Use light mode" : "Use dark mode");
+          toggle.setAttribute("aria-pressed", String(isDark));
+        });
+      };
+      const initializeThemeUi = () => {
+        applyTheme(getTheme());
+        syncThemeButtons();
+      };
+
+      if (!window.__modularThemeControllerInitialized) {
+        window.__modularThemeControllerInitialized = true;
+
+        document.addEventListener("click", (event) => {
+          const target = event.target;
+          const toggle = target instanceof Element ? target.closest("[data-theme-toggle]") : null;
+          if (!toggle) {
+            return;
+          }
+
+          const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+          localStorage.setItem(themeStorageKey, nextTheme);
+          applyTheme(nextTheme);
+          syncThemeButtons();
+        });
+
+        document.addEventListener("astro:after-swap", initializeThemeUi);
+      }
+
+      initializeThemeUi();
+    </script>
+    <script is:inline>
+      const copyIcon = `
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="9" y="9" width="10" height="10" rx="2"></rect>
+          <path d="M15 9V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"></path>
+        </svg>
+      `;
+      const checkIcon = `
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 6 9 17l-5-5"></path>
+        </svg>
+      `;
+
+      const initializeCodeCopyButtons = () => {
+        document.querySelectorAll(".docs-prose pre").forEach((pre) => {
+          if (!(pre instanceof HTMLElement) || pre.dataset.copyReady === "true") {
+            return;
+          }
+
+          const code = pre.querySelector("code");
+          if (!code) {
+            return;
+          }
+
+          let shell = pre.parentElement;
+          if (!(shell instanceof HTMLElement) || !shell.classList.contains("code-block-shell")) {
+            shell = document.createElement("div");
+            shell.className = "code-block-shell";
+            pre.parentNode?.insertBefore(shell, pre);
+            shell.appendChild(pre);
+          }
+
+          pre.dataset.copyReady = "true";
+          const language = (pre.dataset.language || [...code.classList].find((name) => name.startsWith("language-"))?.slice(9) || "text").toLowerCase();
+          const languageNames = {
+            dcode: "DCode", yaml: "YAML", yml: "YAML", json: "JSON", jsonc: "JSONC",
+            js: "JavaScript", javascript: "JavaScript", ts: "TypeScript", typescript: "TypeScript",
+            jsx: "JSX", tsx: "TSX", python: "Python", py: "Python", cpp: "C++", c: "C",
+            csharp: "C#", cs: "C#", bash: "Bash", sh: "Shell", shell: "Shell",
+            powershell: "PowerShell", ps1: "PowerShell", lua: "Lua", html: "HTML",
+            css: "CSS", sql: "SQL", xml: "XML", toml: "TOML", ini: "INI",
+            markdown: "Markdown", md: "Markdown", text: "Text", txt: "Text", plaintext: "Text",
+          };
+          const languageName = languageNames[language] || language;
+          const tools = document.createElement("div");
+          tools.className = "code-block-tools";
+          tools.setAttribute("role", "group");
+          tools.setAttribute("aria-label", `${languageName} code`);
+          const label = document.createElement("span");
+          label.className = "code-language-label";
+          label.textContent = languageName;
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "code-copy-button";
+          button.setAttribute("aria-label", "Copy code");
+          button.innerHTML = copyIcon;
+
+          button.addEventListener("click", async () => {
+            const source = code.textContent ?? "";
+            try {
+              await navigator.clipboard.writeText(source.trimEnd());
+              button.dataset.state = "copied";
+              button.setAttribute("aria-label", "Copied");
+              button.innerHTML = checkIcon;
+              window.setTimeout(() => {
+                button.dataset.state = "idle";
+                button.setAttribute("aria-label", "Copy code");
+                button.innerHTML = copyIcon;
+              }, 1400);
+            } catch {
+              button.dataset.state = "idle";
+            }
+          });
+
+          tools.append(label, button);
+          shell.append(tools);
+        });
+      };
+
+      if (!window.__modularCodeCopyInitialized) {
+        window.__modularCodeCopyInitialized = true;
+        document.addEventListener("astro:after-swap", initializeCodeCopyButtons);
+      }
+
+      initializeCodeCopyButtons();
+    </script>
+    <script is:inline>
+      const calloutToneMap = {
+        abstract: "tip",
+        summary: "tip",
+        tldr: "tip",
+        tip: "tip",
+        hint: "tip",
+        important: "tip",
+        info: "info",
+        todo: "info",
+        note: "info",
+        success: "success",
+        check: "success",
+        done: "success",
+        question: "question",
+        help: "question",
+        faq: "question",
+        warning: "warning",
+        caution: "warning",
+        attention: "warning",
+        failure: "danger",
+        fail: "danger",
+        missing: "danger",
+        danger: "danger",
+        error: "danger",
+        bug: "danger",
+        example: "example",
+        quote: "quote",
+        cite: "quote",
+      };
+
+      const calloutIconMap = {
+        note: `
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 16v-4"></path>
+            <path d="M12 8h.01"></path>
+            <circle cx="12" cy="12" r="9"></circle>
+          </svg>
+        `,
+        info: `
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 16v-4"></path>
+            <path d="M12 8h.01"></path>
+            <circle cx="12" cy="12" r="9"></circle>
+          </svg>
+        `,
+        tip: `
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 18h6"></path>
+            <path d="M10 22h4"></path>
+            <path d="M12 2a7 7 0 0 0-4 12.75c.53.39.92.91 1.14 1.5h5.72c.22-.59.61-1.11 1.14-1.5A7 7 0 0 0 12 2Z"></path>
+          </svg>
+        `,
+        success: `
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m9 12 2 2 4-4"></path>
+            <circle cx="12" cy="12" r="9"></circle>
+          </svg>
+        `,
+        question: `
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9.09 9a3 3 0 1 1 5.82 1c0 2-3 3-3 3"></path>
+            <path d="M12 17h.01"></path>
+            <circle cx="12" cy="12" r="9"></circle>
+          </svg>
+        `,
+        warning: `
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 9v4"></path>
+            <path d="M12 17h.01"></path>
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"></path>
+          </svg>
+        `,
+        danger: `
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m15 9-6 6"></path>
+            <path d="m9 9 6 6"></path>
+            <circle cx="12" cy="12" r="9"></circle>
+          </svg>
+        `,
+        example: `
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14.5 4H20v5.5"></path>
+            <path d="M20 4 10 14"></path>
+            <path d="M4 7.5V4h3.5"></path>
+            <path d="M4 20v-3.5"></path>
+            <path d="M20 16.5V20h-3.5"></path>
+            <path d="M14 10 4 20"></path>
+          </svg>
+        `,
+        quote: `
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 11H6.5A2.5 2.5 0 0 0 4 13.5V17h6v-5a3 3 0 0 0-3-3"></path>
+            <path d="M20 11h-3.5a2.5 2.5 0 0 0-2.5 2.5V17h6v-5a3 3 0 0 0-3-3"></path>
+          </svg>
+        `,
+      };
+
+      const titleForCalloutType = (value) =>
+        value
+          .trim()
+          .replace(/[-_]+/g, " ")
+          .replace(/\b\w/g, (match) => match.toUpperCase());
+
+      const initializeObsidianCallouts = () => {
+        document.querySelectorAll(".docs-prose blockquote").forEach((blockquote) => {
+          if (!(blockquote instanceof HTMLElement) || blockquote.dataset.calloutReady === "true") {
+            return;
+          }
+
+          const firstParagraph = blockquote.querySelector("p");
+          if (!(firstParagraph instanceof HTMLParagraphElement)) {
+            return;
+          }
+
+          const lines = (firstParagraph.textContent ?? "").split(/\r?\n/);
+          const header = (lines.shift() ?? "").trim();
+          const match = header.match(/^\[!([a-z0-9_-]+)\]([+-])?\s*(.*)$/i);
+          if (!match) {
+            return;
+          }
+
+          const rawType = match[1].toLowerCase();
+          const title = match[3].trim() || titleForCalloutType(rawType);
+          const tone = calloutToneMap[rawType] ?? "note";
+          const bodyText = lines.join("\n").trim();
+
+          blockquote.dataset.calloutReady = "true";
+          blockquote.classList.add("obsidian-callout");
+          blockquote.dataset.callout = rawType;
+          blockquote.dataset.calloutTone = tone;
+
+          const titleElement = document.createElement("div");
+          titleElement.className = "obsidian-callout-title";
+          const iconElement = document.createElement("span");
+          iconElement.className = "obsidian-callout-icon";
+          iconElement.setAttribute("aria-hidden", "true");
+          iconElement.innerHTML = calloutIconMap[tone] ?? calloutIconMap.note;
+          const labelElement = document.createElement("span");
+          labelElement.className = "obsidian-callout-label";
+          labelElement.textContent = title;
+          titleElement.append(iconElement, labelElement);
+          blockquote.prepend(titleElement);
+
+          if (bodyText.length > 0) {
+            firstParagraph.textContent = bodyText;
+          } else {
+            firstParagraph.remove();
+          }
+        });
+      };
+
+      if (!window.__modularCalloutInitialized) {
+        window.__modularCalloutInitialized = true;
+        document.addEventListener("astro:after-swap", initializeObsidianCallouts);
+      }
+
+      initializeObsidianCallouts();
+    </script>
+    <script>
+      import { normalizeDocsMarkdownLink } from "../core/content/docLinks.mjs";
+      import { swapFunctions } from "astro:transitions/client";
+
+      declare global {
+        interface Window {
+          __modularDocsLinkRewriteInitialized?: boolean;
+          __modularDocsSwapOverrideInitialized?: boolean;
+        }
+      }
+
+      const docsLayoutSelector = "[data-docs-layout-root]";
+      const docsArticleSelector = "[data-docs-article]";
+
+      type DocsHistoryMode = "push" | "replace";
+
+      const rewriteDocsMarkdownLinks = () => {
+        const article = document.querySelector(docsArticleSelector);
+        if (!(article instanceof HTMLElement)) {
+          return;
+        }
+
+        const sourceDocPath = article.dataset.docSourcePath ?? "";
+        if (!sourceDocPath) {
+          return;
+        }
+
+        article.querySelectorAll(".docs-prose a[href]").forEach((link) => {
+          if (!(link instanceof HTMLAnchorElement)) {
+            return;
+          }
+
+          const nextHref = normalizeDocsMarkdownLink(link.getAttribute("href"), sourceDocPath);
+          if (nextHref) {
+            link.href = nextHref;
+          }
+        });
+      };
+
+      if (!window.__modularDocsLinkRewriteInitialized) {
+        window.__modularDocsLinkRewriteInitialized = true;
+        document.addEventListener("astro:after-swap", rewriteDocsMarkdownLinks);
+        document.addEventListener("astro:page-load", rewriteDocsMarkdownLinks);
+      }
+
+      const initializeDocsSwapOverride = () => {
+        if (window.__modularDocsSwapOverrideInitialized) {
+          return;
+        }
+
+        window.__modularDocsSwapOverrideInitialized = true;
+        let pendingDocsNavigation: Promise<void> | null = null;
+        let renderedDocsPage = `${window.location.pathname}${window.location.search}`;
+        document.addEventListener("astro:page-load", () => {
+          renderedDocsPage = `${window.location.pathname}${window.location.search}`;
+        });
+
+        const getDocsVersion = (pathname: string): string => {
+          const parts = pathname.split("/").filter(Boolean);
+          if (parts[0] !== "docs") {
+            return "";
+          }
+
+          return `${parts[1] ?? ""}/${parts[2] ?? ""}`;
+        };
+
+        const isInterceptableDocsUrl = (url: URL): boolean => {
+          if (url.origin !== window.location.origin) {
+            return false;
+          }
+
+          if (!url.pathname.startsWith("/docs/")) {
+            return false;
+          }
+
+          const currentVersion = getDocsVersion(window.location.pathname);
+          const nextVersion = getDocsVersion(url.pathname);
+          return Boolean(currentVersion) && currentVersion === nextVersion;
+        };
+
+        const applyDocsDocument = (nextDocument: Document, url: URL, historyMode: DocsHistoryMode): void => {
+          const currentArticle = document.querySelector(docsArticleSelector);
+          const nextArticle = nextDocument.querySelector(docsArticleSelector);
+          if (!(currentArticle instanceof HTMLElement) || !(nextArticle instanceof HTMLElement)) {
+            window.location.href = url.toString();
+            return;
+          }
+
+          currentArticle.replaceWith(nextArticle);
+          document.title = nextDocument.title;
+          renderedDocsPage = `${url.pathname}${url.search}`;
+
+          const historyUrl = `${url.pathname}${url.search}${url.hash}`;
+          if (historyMode === "push") {
+            window.history.pushState({}, "", historyUrl);
+          } else if (historyMode === "replace") {
+            window.history.replaceState({}, "", historyUrl);
+          }
+
+          if (url.hash) {
+            const target = document.getElementById(url.hash.slice(1));
+            target?.scrollIntoView();
+          } else {
+            window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+          }
+
+          document.dispatchEvent(new Event("astro:after-swap"));
+          document.dispatchEvent(new Event("astro:page-load"));
+        };
+
+        const navigateDocsPage = async (url: URL, historyMode: DocsHistoryMode): Promise<void> => {
+          if (pendingDocsNavigation) {
+            return pendingDocsNavigation;
+          }
+
+          pendingDocsNavigation = (async () => {
+            const response = await fetch(url.toString(), {
+              credentials: "same-origin",
+              headers: {
+                "X-Requested-With": "modular-docs-router",
+              },
+            });
+
+            if (!response.ok) {
+              window.location.href = url.toString();
+              return;
+            }
+
+            const html = await response.text();
+            const nextDocument = new DOMParser().parseFromString(html, "text/html");
+            applyDocsDocument(nextDocument, url, historyMode);
+          })().finally(() => {
+            pendingDocsNavigation = null;
+          });
+
+          return pendingDocsNavigation;
+        };
+
+        document.addEventListener(
+          "click",
+          (event) => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+              return;
+            }
+
+            const target = event.target;
+            const link = target instanceof Element ? target.closest("a[href]") : null;
+            if (!(link instanceof HTMLAnchorElement)) {
+              return;
+            }
+
+            if (link.target && link.target !== "_self") {
+              return;
+            }
+
+            const url = new URL(link.href, window.location.href);
+            if (!isInterceptableDocsUrl(url)) {
+              return;
+            }
+
+            if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) {
+              return;
+            }
+
+            event.preventDefault();
+            void navigateDocsPage(url, "push");
+          },
+          true,
+        );
+
+        window.addEventListener("popstate", () => {
+          const url = new URL(window.location.href);
+          if (!isInterceptableDocsUrl(url)) {
+            return;
+          }
+          // Fragment navigation also fires popstate. Keep the rendered article
+          // and its loaded media intact when only the heading has changed.
+          if (`${url.pathname}${url.search}` === renderedDocsPage) return;
+
+          void navigateDocsPage(url, "replace");
+        });
+
+        document.addEventListener("astro:before-swap", (event) => {
+          const currentRoot = document.querySelector(docsLayoutSelector);
+          const nextRoot = event.newDocument.querySelector(docsLayoutSelector);
+
+          if (!(currentRoot instanceof HTMLElement) || !(nextRoot instanceof HTMLElement)) {
+            return;
+          }
+          event.swap = () => {
+            const restoreFocus = swapFunctions.saveFocus();
+            swapFunctions.deselectScripts(event.newDocument);
+            swapFunctions.swapRootAttributes(event.newDocument);
+            swapFunctions.swapHeadElements(event.newDocument);
+
+            const currentArticle = document.querySelector(docsArticleSelector);
+            const nextArticle = event.newDocument.querySelector(docsArticleSelector);
+            if (currentArticle instanceof HTMLElement && nextArticle instanceof HTMLElement) {
+              currentArticle.replaceWith(nextArticle);
+            }
+
+            restoreFocus();
+          };
+        });
+      };
+
+      initializeDocsSwapOverride();
+      rewriteDocsMarkdownLinks();
+    </script>
+    <ImageViewer />
+    <MermaidDiagrams />
+  </body>
+</html>
+
+<style>
+  .theme-toggle-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .theme-toggle-icon svg {
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .theme-toggle-icon-sun {
+    display: none;
+  }
+
+  :root[data-theme="light"] .theme-toggle-icon-sun {
+    display: inline-flex;
+  }
+
+  :root[data-theme="light"] .theme-toggle-icon-moon {
+    display: none;
+  }
+
+  :root[data-theme="dark"] .theme-toggle-icon-moon {
+    display: inline-flex;
+  }
+</style>

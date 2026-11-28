@@ -1,0 +1,14 @@
+---
+import { getCollection } from "astro:content";
+import { getDefaultDocUrl, getDocsets } from "../../../core/content/docs";
+
+export function getStaticPaths() {
+  return getDocsets().map((docset) => ({
+    params: { docset: docset.id },
+  }));
+}
+
+const docs = await getCollection("docs");
+const { docset } = Astro.params;
+return Astro.redirect((docset && getDefaultDocUrl(docs, docset)) ?? "/docs");
+---

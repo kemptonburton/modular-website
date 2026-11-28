@@ -1,0 +1,9 @@
+---
+interface Props { title: string }
+const { title } = Astro.props;
+---
+<section class="reading-navigation-panel">
+  <h2 class="reading-sidebar-heading">{title}</h2>
+  <div class="reading-panel-body"><slot /></div>
+  {Astro.slots.has("footer") && <div class="reading-panel-footer"><slot name="footer" /></div>}
+</section>

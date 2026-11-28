@@ -1,0 +1,42 @@
+---
+import type { ReleaseCoverData } from "../../core/content/releaseCovers.mjs";
+interface Props { cover?: { src: string; alt: string }; source?: ReleaseCoverData; variant?: "thumbnail" | "hero"; }
+const { cover, source, variant = "thumbnail" } = Astro.props;
+---
+<figure class:list={["release-cover", `release-cover-${variant}`]} data-release-cover data-release-source={source ? JSON.stringify(source) : undefined} hidden={!cover}>
+  <img src={cover?.src} alt={cover?.alt ?? ""} loading="lazy" decoding="async" />
+</figure>
+
+<script>
+  import { resolveReleaseCover } from "../../core/content/releaseCovers.mjs";
+  const initializeReleaseCovers = () => {
+    document.querySelectorAll<HTMLElement>("[data-release-cover]").forEach(figure => {
+      if (figure.dataset.ready) return;
+      figure.dataset.ready = "true";
+      const img = figure.querySelector("img")!;
+      const hideBrokenCover = () => { figure.hidden = true; };
+      img.addEventListener("error", hideBrokenCover);
+      if (img.getAttribute("src") && img.complete && img.naturalWidth === 0) hideBrokenCover();
+      if (figure.dataset.releaseSource) {
+        const data = JSON.parse(figure.dataset.releaseSource);
+        let pending = false;
+        const lifecycle = new AbortController();
+        const refresh = async () => {
+          if (pending || !figure.isConnected) return;
+          pending = true;
+          try {
+            const current = await resolveReleaseCover(data);
+            if (!figure.isConnected || lifecycle.signal.aborted) return;
+            figure.hidden = !current;
+            if (current) { img.src = current.src; img.alt = current.alt; }
+          } finally { pending = false; }
+        };
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) void refresh(); }, { signal: lifecycle.signal });
+        document.addEventListener("astro:before-swap", () => lifecycle.abort(), { once: true, signal: lifecycle.signal });
+        void refresh();
+      }
+    });
+  };
+  initializeReleaseCovers();
+  document.addEventListener("astro:page-load", initializeReleaseCovers);
+</script>

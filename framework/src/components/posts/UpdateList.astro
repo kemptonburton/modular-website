@@ -1,0 +1,35 @@
+---
+import { releaseVersionLabel } from "../../core/content/releases";
+import PostList from "./PostList.astro";
+import ReleaseCover from "../releases/ReleaseCover.astro";
+import { firstPostImage } from "../../core/content/postImages.mjs";
+import { contentAssetUrl } from "../../lib/content";
+import type { UpdateEntry } from "../../core/content/updates";
+import { formatPostDate } from "../../core/content/posts";
+import { getAreaConfig } from "../../core/config/site";
+import { getAreaLandingUrl } from "../../core/content/areas";
+import "../../styles/posts.css";
+interface Props { updates: UpdateEntry[]; heading?: "h2" | "h3" }
+const { updates, heading: Heading = "h3" } = Astro.props;
+---
+<div class="update-list">
+  {updates.map(update => {
+    if (update.kind === "post") return <PostList posts={[update.post]} heading={Heading} />;
+    const image = firstPostImage(update.release.rendered?.html);
+    const folder = update.release.id.split("/").slice(0, -1).join("/");
+    const src = image && contentAssetUrl("releases", folder, decodeURI(image.src));
+    const cover = src && update.release.data.cover !== false ? {src, alt: image?.alt ?? ""} : undefined;
+    return <article class="post-row post-row--release" data-post-area={update.area ?? "general"} data-update-kind="release">
+    <time datetime={update.date.toISOString()}>{formatPostDate(update.date)}</time>
+    <a class="post-thumbnail" href={update.href} aria-label={`Read ${update.title}`}><ReleaseCover cover={cover} source={cover ? undefined : update.release.data} /></a>
+    <div>
+      <Heading class="post-title"><a href={update.href}>{update.title}<span aria-hidden="true">↗</span></a></Heading>
+      {update.summary && <p>{update.summary}</p>}
+      <div class="post-tags">
+        {update.area && <a class="area-badge" href={getAreaLandingUrl(update.area)}>{getAreaConfig(update.area)?.title ?? update.area}</a>}
+        <span class="area-badge">Release</span>{releaseVersionLabel(update.release.data) && <span class="area-badge">{releaseVersionLabel(update.release.data)}</span>}
+      </div>
+    </div>
+  </article>;
+  })}
+</div>

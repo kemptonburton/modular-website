@@ -1,0 +1,26 @@
+---
+import type { AreaConfig } from "../../core/config/defineWebsite";
+import { contentAssetUrl } from "../../lib/content";
+import { areaAssetId, getAreaLandingUrl } from "../../core/content/areas";
+
+interface Props { area: AreaConfig; featured?: boolean }
+const { area, featured = false } = Astro.props;
+const cover = area.cover ? contentAssetUrl("areas", areaAssetId(area.id), area.cover) : undefined;
+const landingUrl = getAreaLandingUrl(area.id);
+const Heading = featured ? "h1" : "h2";
+---
+
+<article class:list={["area-card", featured && "area-card--featured"]}>
+  <a class="area-card-cover" data-cover-fit={area.coverFit ?? "cover"} href={landingUrl} aria-label={`Open ${area.title}`}>
+    {cover ? <img src={cover} alt={area.coverAlt ?? ""} loading={featured ? "eager" : "lazy"} fetchpriority={featured ? "high" : "auto"} /> : <span class="area-card-fallback" aria-hidden="true"></span>}
+  </a>
+  <div class="area-card-body">
+    {featured && <p class="area-feature-label">Featured project</p>}
+    <Heading class="area-card-title"><a href={landingUrl}>{area.title}{!featured && <span aria-hidden="true">↗</span>}</a></Heading>
+    {area.summary && <p class="area-card-summary">{area.summary}</p>}
+    {area.badges && area.badges.length > 0 && <ul class="area-card-badges" aria-label={`${area.title} tags`}>
+      {area.badges.map((badge) => <li class="area-badge">{badge}</li>)}
+    </ul>}
+    {featured && <a class="area-feature-link" href={landingUrl}>Explore the project <span aria-hidden="true">↗</span></a>}
+  </div>
+</article>

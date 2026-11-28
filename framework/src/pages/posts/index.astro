@@ -1,0 +1,47 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PostList from "../../components/posts/PostList.astro";
+import { getPublishedPosts, postsUrl } from "../../core/content/posts";
+import { getAreas } from "../../core/content/areas";
+const posts = await getPublishedPosts();
+const filters = [
+  { id: "all", title: "All posts" },
+  { id: "general", title: "General" },
+  ...getAreas().map(area => ({ id: area.id, title: area.title })),
+];
+---
+<BaseLayout title="Posts" description="Notes, project updates, and news from Kempton Burton.">
+  <section class="page-shell portfolio-directory posts-directory">
+    <header class="portfolio-directory-heading"><h1>Posts</h1><span>Notes & updates</span></header>
+    <nav class="post-filters" aria-label="Filter posts">
+      {filters.map(filter => <a href={filter.id === "all" ? "/posts" : filter.id === "general" ? "/posts?area=general" : postsUrl(filter.id)} data-post-filter={filter.id} aria-current={filter.id === "all" ? "true" : undefined}>{filter.title}</a>)}
+    </nav>
+    <PostList posts={posts} heading="h2" />
+    <p class="posts-empty" data-post-empty hidden={posts.length > 0}>No posts yet.</p>
+  </section>
+</BaseLayout>
+<script>
+  function initializePostFilter() {
+    const directory = document.querySelector(".posts-directory");
+    if (!directory) return;
+    const links = [...directory.querySelectorAll<HTMLAnchorElement>("[data-post-filter]")];
+    const requested = new URL(location.href).searchParams.get("area") ?? "all";
+    const active = links.some(link => link.dataset.postFilter === requested) ? requested : "all";
+    links.forEach(link => {
+      if (link.dataset.postFilter === active) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    });
+    let count = 0;
+    directory.querySelectorAll<HTMLElement>("[data-post-area]").forEach(row => {
+      row.hidden = active !== "all" && row.dataset.postArea !== active;
+      if (!row.hidden) count++;
+    });
+    const empty = directory.querySelector<HTMLElement>("[data-post-empty]");
+    if (empty) {
+      empty.hidden = count > 0;
+      empty.textContent = active === "all" ? "No posts yet." : "No posts in this section yet.";
+    }
+  }
+  initializePostFilter();
+  document.addEventListener("astro:page-load", initializePostFilter);
+</script>

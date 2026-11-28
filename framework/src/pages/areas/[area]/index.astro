@@ -1,0 +1,54 @@
+---
+import { getCollection, render } from "astro:content";
+import AreaLayout from "../../../layouts/AreaLayout.astro";
+import CustomAstroPage from "../../../core/components/CustomAstroPage.astro";
+import AreasDirectory from "../../../components/areas/AreasDirectory.astro";
+import { areaTitle, areaUrl, getAreaCategories, getAreaCategory, getAreaEntries, getAreaEntry, getAreas, getAreaEntrySlug } from "../../../core/content/areas";
+import { getAreaConfig } from "../../../core/config/site";
+
+export async function getStaticPaths() {
+  return [...getAreaCategories(), ...getAreas()].map((area) => ({ params: { area: area.id } }));
+}
+
+const { area } = Astro.params;
+const areaConfig = getAreaConfig(area ?? "");
+const category = getAreaCategory(area ?? "");
+const allAreas = await getCollection("areas");
+const indexEntry = getAreaEntry(allAreas, area ?? "", "");
+const childEntries = getAreaEntries(allAreas, area ?? "").filter((entry) => entry.ref.slug.length > 0);
+const entrySlug = getAreaEntrySlug(area ?? "");
+const documentEntry = areaConfig?.entry === "document"
+  ? getAreaEntry(allAreas, area ?? "", entrySlug)
+  : indexEntry;
+const renderResult = documentEntry ? await render(documentEntry.entry) : null;
+const Content = renderResult?.Content;
+---
+
+{category ? (
+  <AreasDirectory category={category.id} />
+) : areaConfig?.entry === "custom" && areaConfig.component ? (
+  <CustomAstroPage component={areaConfig.component} />
+) : (
+<AreaLayout
+  areaId={area ?? ""}
+  title={documentEntry ? areaTitle(documentEntry.entry) : areaConfig?.title ?? area ?? "Area"}
+  summary={documentEntry?.entry.data.summary ?? areaConfig?.summary}
+  headings={renderResult?.headings}
+  organization={documentEntry?.entry.data.organization}
+  role={documentEntry?.entry.data.role}
+  period={documentEntry?.entry.data.period}
+  subtitle={documentEntry?.entry.data.subtitle}
+>
+    {Content && <Content />}
+    {childEntries.length > 0 && (
+      <div slot="pages" class="mt-8 grid gap-3 sm:grid-cols-2">
+        {childEntries.map(({ entry, ref }) => (
+          <a class="grid-card rounded-[1.35rem] p-5" href={areaUrl(ref.area, ref.slug)}>
+            <strong class="text-lg font-semibold">{areaTitle(entry)}</strong>
+            {entry.data.summary && <span class="text-sm leading-7 text-muted-foreground">{entry.data.summary}</span>}
+          </a>
+        ))}
+      </div>
+    )}
+</AreaLayout>
+)}

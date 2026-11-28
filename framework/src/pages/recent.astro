@@ -1,0 +1,54 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import UpdatesSection from "../components/posts/UpdatesSection.astro";
+import { areaTitle, areaUrl, getAreaEntries } from "../core/content/areas";
+import siteConfig from "../core/config/site";
+import { buildDocUrl, getCurrentDocVersion, getDocCategories, getDocs, getDocVersions } from "../core/content/docs";
+
+type RecentItem = { title: string; href: string; group: string; date: Date; summary?: string };
+const areas = await getCollection("areas");
+const docs = await getCollection("docs");
+const areaItems: RecentItem[] = (siteConfig.areas ?? []).flatMap((area) =>
+  getAreaEntries(areas, area.id)
+    .filter(({ entry }) => entry.data.updated || entry.data.created || area.updated)
+    .map(({ entry, ref }) => ({
+      title: areaTitle(entry), href: areaUrl(ref.area, ref.slug), group: area.title,
+      date: entry.data.updated ?? entry.data.created ?? new Date(area.updated!), summary: entry.data.summary,
+    })),
+);
+const docItems: RecentItem[] = (siteConfig.docs ?? []).flatMap((docset) => {
+  const version = getCurrentDocVersion(docset.id, getDocVersions(docs, docset.id));
+  return getDocCategories(docs, docset.id, version).flatMap((category) =>
+    getDocs(docs, docset.id, category, version)
+      .filter(({ doc }) => doc.data.updated || doc.data.created)
+      .map(({ doc, ref }) => ({
+        title: doc.data.title ?? ref.slug, href: buildDocUrl(docset.id, version, category, ref.slug), group: docset.title,
+        date: doc.data.updated ?? doc.data.created!, summary: doc.data.summary,
+      })),
+  );
+});
+const items = [...areaItems, ...docItems].sort((a, b) => b.date.getTime() - a.date.getTime()).slice(0, 24);
+const formatDate = (date: Date) => new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(date);
+---
+
+<BaseLayout title="Recent" description="Recent additions and updates across the site.">
+  <section class="page-shell page-stack space-y-8">
+    <header class="page-header">
+      <p class="eyebrow">Recent</p>
+      <h1 class="display-title">What changed lately.</h1>
+      <p class="lede">New and updated material from across the site.</p>
+    </header>
+    <UpdatesSection />
+    <div class="grid max-w-4xl gap-3">
+      <h2 class="text-xl font-semibold">Recently edited pages</h2>
+      {items.map((item) => (
+        <a class="grid-card rounded-[1.25rem] p-5" href={item.href}>
+          <div class="flex items-start justify-between gap-5"><p class="eyebrow">{item.group}</p><time class="shrink-0 text-xs text-muted-foreground" datetime={item.date.toISOString()}>{formatDate(item.date)}</time></div>
+          <strong class="mt-3 block text-lg font-semibold">{item.title}</strong>
+          {item.summary && <span class="mt-2 block text-sm leading-6 text-muted-foreground">{item.summary}</span>}
+        </a>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,28 @@
+---
+interface Props {
+  redirect: { href: string; sections: Record<string, string> };
+}
+const { redirect } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={redirect.href} />
+    <title>Guide moved</title>
+  </head>
+  <body>
+    <p>This guide has moved. <a href={redirect.href}>Open the current guide</a>.</p>
+    <div hidden data-doc-redirect={JSON.stringify(redirect)}></div>
+    <script>
+      import { resolveDocRedirect } from "../../core/content/docRedirects.mjs";
+      const element = document.querySelector<HTMLElement>("[data-doc-redirect]");
+      if (element?.dataset.docRedirect) {
+        const redirect = JSON.parse(element.dataset.docRedirect);
+        window.location.replace(resolveDocRedirect(redirect, window.location.hash));
+      }
+    </script>
+    <noscript><meta http-equiv="refresh" content={`0;url=${redirect.href}`} /></noscript>
+  </body>
+</html>

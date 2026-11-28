@@ -1,0 +1,121 @@
+---
+import NavigationPanel from "./NavigationPanel.astro";
+import type { ExplorerNode } from "./types";
+interface Props {
+  sections: ExplorerNode[];
+  persistKey: string;
+  label?: string;
+  searchPlaceholder?: string;
+  /** Allow an individual explorer to opt out of its local page filter. */
+  showFilter?: boolean;
+}
+const { sections, persistKey, label = "Site explorer", searchPlaceholder = "Find a page…", showFilter = true } = Astro.props;
+const currentPath = decodeURIComponent(Astro.url.pathname).replace(/\/$/, "");
+const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+const containsActive = (node: ExplorerNode): boolean => !!(node.href && decodeURIComponent(node.href).replace(/\/$/, "") === currentPath) || !!node.children?.some(containsActive);
+function renderNodes(nodes: ExplorerNode[], top = false): string {
+  return nodes.map(node => {
+    const active = node.href && decodeURIComponent(node.href).replace(/\/$/, "") === currentPath;
+    const badge = node.badge ? `<span class="reading-tree-badge">${escape(node.badge)}</span>` : "";
+    const link = node.href ? `<a class="reading-tree-link" href="${escape(node.href)}" ${active ? 'aria-current="page"' : ''} data-explorer-link><span>${escape(node.title)}</span>${badge}</a>` : "";
+    const keywords = escape(`${node.title} ${node.keywords ?? ""}`.toLowerCase());
+    if (!node.children) return `<li data-explorer-node data-search-text="${keywords}">${link}</li>`;
+    return `<li class="${top ? "reading-tree-section" : ""}" data-explorer-node data-search-text="${keywords}">
+      <details data-explorer-folder data-folder-id="${escape(node.id)}" data-default-open="${top || containsActive(node)}" ${top || containsActive(node) ? "open" : ""}>
+        <summary class="reading-tree-group"><svg data-tree-chevron width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg><span>${escape(node.title)}</span>${node.count !== undefined ? `<span class="reading-tree-count">${node.count}</span>` : ""}</summary>
+        <ul class="reading-tree-children">${node.href ? `<li>${link}</li>` : ""}${renderNodes(node.children)}${!node.children.length ? '<li class="reading-tree-empty">No pages yet</li>' : ""}</ul>
+      </details>
+    </li>`;
+  }).join("");
+}
+---
+<NavigationPanel title="Explore">
+  <div class="reading-explorer" data-file-explorer data-explorer-key={persistKey}>
+    {Astro.slots.has("controls") && <div class="reading-explorer-controls"><slot name="controls" /></div>}
+    {showFilter && <label class="reading-search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
+      <input type="search" aria-label={`Filter ${label.toLowerCase()}`} placeholder={searchPlaceholder} data-explorer-search />
+    </label>}
+    <nav class="reading-tree reading-explorer-files" aria-label={label} tabindex="0">
+      <ul set:html={renderNodes(sections, true)} />
+      <p class="reading-tree-empty" data-explorer-empty hidden>No matching pages.</p>
+    </nav>
+  </div>
+</NavigationPanel>
+<script>
+  function revealActivePage(root: HTMLElement) {
+    const active = root.querySelector<HTMLAnchorElement>('[data-explorer-link][aria-current="page"]');
+    if (!active) return;
+    // A retained filter must not hide the destination of an article link.
+    const input = root.querySelector<HTMLInputElement>("[data-explorer-search]");
+    if (input?.value && active.closest("[hidden]")) {
+      input.value = "";
+      input.dispatchEvent(new Event("input"));
+    }
+    let folder = active.closest<HTMLDetailsElement>("details");
+    while (folder && root.contains(folder)) { folder.open = true; folder = folder.parentElement?.closest<HTMLDetailsElement>("details") ?? null; }
+    const rail = root.closest<HTMLElement>(".reading-shell-explorer") ?? root;
+    // Scroll only the explorer's containers, never the document or article.
+    for (let container = active.parentElement; container && rail.contains(container); container = container.parentElement) {
+      if (!/^(auto|scroll)$/.test(getComputedStyle(container).overflowY) || container.scrollHeight <= container.clientHeight) continue;
+      const item = active.getBoundingClientRect();
+      const box = container.getBoundingClientRect();
+      const top = box.top + container.clientTop;
+      if (item.top >= top + 8 && item.bottom <= top + container.clientHeight - 8) continue;
+      container.scrollTop += item.top - top - (container.clientHeight - item.height) / 2;
+    }
+  }
+  function initializeExplorers() {
+    document.querySelectorAll<HTMLElement>("[data-file-explorer]").forEach(root => {
+      const input = root.querySelector<HTMLInputElement>("[data-explorer-search]");
+      const key = `site-explorer:${root.dataset.explorerKey}`;
+      const normalize = (path: string) => { try { return decodeURIComponent(path).replace(/\/$/, ""); } catch { return path; } };
+      const currentPath = normalize(location.pathname);
+      const pageChanged = root.dataset.explorerActivePath !== currentPath;
+      root.dataset.explorerActivePath = currentPath;
+      root.querySelectorAll<HTMLAnchorElement>("[data-explorer-link]").forEach(link => {
+        const active = normalize(link.pathname) === currentPath;
+        if (active) {
+          link.setAttribute("aria-current", "page");
+          let folder = link.closest<HTMLDetailsElement>("details");
+          while (folder && root.contains(folder)) { folder.open = true; folder = folder.parentElement?.closest<HTMLDetailsElement>("details") ?? null; }
+        } else link.removeAttribute("aria-current");
+      });
+      // Wait for saved folder state and the responsive panel layout to settle.
+      if (pageChanged) requestAnimationFrame(() => { if (root.isConnected) revealActivePage(root); });
+      if (root.dataset.bound) return;
+      root.dataset.bound = "true";
+      root.addEventListener("reading:explorer-open", () => requestAnimationFrame(() => { if (root.isConnected) revealActivePage(root); }));
+      let saved: Record<string, boolean> = {};
+      try { saved = JSON.parse(sessionStorage.getItem(key) ?? "{}"); } catch { /* Storage is optional. */ }
+      const folders = root.querySelectorAll<HTMLDetailsElement>("[data-explorer-folder]");
+      folders.forEach(folder => {
+        const id = folder.dataset.folderId!;
+        if (typeof saved[id] === "boolean") folder.open = saved[id];
+        if (folder.querySelector('[aria-current="page"]')) folder.open = true;
+        folder.addEventListener("toggle", () => {
+          if (input?.value.trim()) return;
+          saved[id] = folder.open;
+          try { sessionStorage.setItem(key, JSON.stringify(saved)); } catch { /* Storage is optional. */ }
+        });
+      });
+      input?.addEventListener("input", () => {
+        const query = input.value.trim().toLowerCase();
+        const visit = (node: HTMLElement, parentMatches = false): boolean => {
+          const matches = !!query && (parentMatches || !!node.dataset.searchText?.includes(query));
+          const children = Array.from(node.querySelectorAll<HTMLElement>(":scope > details > ul > [data-explorer-node]"));
+          const childMatches = children.map(child => visit(child, matches)).some(Boolean);
+          const visible = !query || matches || childMatches;
+          node.hidden = !visible;
+          const folder = node.querySelector<HTMLDetailsElement>(":scope > details");
+          if (folder) folder.open = query ? visible : (saved[folder.dataset.folderId!] ?? folder.dataset.defaultOpen === "true");
+          return visible;
+        };
+        const any = Array.from(root.querySelectorAll<HTMLElement>("nav > ul > [data-explorer-node]")).map(node => visit(node)).some(Boolean);
+        root.querySelector<HTMLElement>("[data-explorer-empty]")!.hidden = any;
+      });
+    });
+  }
+  document.addEventListener("astro:page-load", initializeExplorers);
+  initializeExplorers();
+</script>

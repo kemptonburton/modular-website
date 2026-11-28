@@ -1,0 +1,28 @@
+{
+  "name": "@kemptonburton/modular-website",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Reusable Astro website framework for documentation, Markdown, posts, areas, and custom product sites.",
+  "license": "UNLICENSED",
+  "bin": {
+    "modular-website": "./bin/modular-website.mjs"
+  },
+  "files": [
+    "bin",
+    "framework",
+    "framework-files.json",
+    "README.md",
+    "AI-USAGE.md",
+    "AGENTS.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kemptonburton/modular-website.git"
+  }
+}

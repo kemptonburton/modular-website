@@ -1,0 +1,21 @@
+---
+import BaseLayout from "../../../../layouts/BaseLayout.astro";
+import PostList from "../../../../components/posts/PostList.astro";
+import { getPublishedPosts } from "../../../../core/content/posts";
+import { getAreas, getAreaLandingUrl } from "../../../../core/content/areas";
+import "../../../../styles/areas.css";
+
+export function getStaticPaths() {
+  return getAreas().map(area => ({ params: { area: area.id }, props: { area } }));
+}
+const { area } = Astro.props;
+const posts = await getPublishedPosts(area.id);
+---
+<BaseLayout title={`${area.title} posts`} description={`News and updates from ${area.title}.`} areaId={area.id}>
+  <section class="page-shell portfolio-directory posts-directory">
+    <nav class="area-breadcrumbs" aria-label="Breadcrumb"><a href={getAreaLandingUrl(area.id)}>{area.title}</a><span aria-hidden="true">/</span><span>Posts</span></nav>
+    <header class="portfolio-directory-heading"><h1>{area.title} posts</h1><span>News &amp; updates</span></header>
+    <PostList posts={posts} heading="h2" />
+    {!posts.length && <p class="posts-empty">No posts yet.</p>}
+  </section>
+</BaseLayout>

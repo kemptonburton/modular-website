@@ -1,0 +1,18 @@
+/* Center the content alone. Rails live outside its single grid column. */
+.centered-page {
+  --page-rail-gap: clamp(1.5rem, 3vw, 3rem);
+  --page-edge-gap: 1.25rem;
+  display: grid;
+  grid-template-columns: minmax(0, var(--page-content-width, 46rem));
+  justify-content: center;
+  align-items: start;
+  padding-inline: var(--page-mobile-edge-gap, var(--page-edge-gap));
+}
+.centered-page-content { grid-area: 1 / 1; min-width: 0; }
+
+@media (min-width: 1100px) {
+  .centered-page {
+    /* Equal clearance prevents either rail from pushing the content off center. */
+    padding-inline: calc(var(--page-edge-gap) + max(var(--page-left-rail-width, 0px), var(--page-right-rail-width, 0px)) + var(--page-rail-gap));
+  }
+}

@@ -1,0 +1,14 @@
+---
+interface Props {
+  component: string;
+}
+
+const { component } = Astro.props;
+const normalizedComponent = component.replace(/^\/+/, "");
+const pageModules = import.meta.glob("../../../resources/**/*.astro");
+const loadPage = pageModules[`../../../resources/${normalizedComponent}`];
+const pageModule = loadPage ? await loadPage() as { default: any } : null;
+const Page = pageModule?.default;
+---
+
+{Page ? <Page /> : <p class="page-shell page-stack text-muted-foreground">Configured Astro page not found: {component}</p>}

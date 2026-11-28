@@ -1,0 +1,32 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import siteConfig from "../../core/config/site";
+import { getAreaCategory, getAreas } from "../../core/content/areas";
+import AreaCard from "./AreaCard.astro";
+import UpdatesSection from "../posts/UpdatesSection.astro";
+
+interface Props { category?: string; home?: boolean }
+const { category, home = false } = Astro.props;
+const currentCategory = category ? getAreaCategory(category) : undefined;
+const areas = getAreas(category);
+const featured = home ? areas.find(area => area.id === siteConfig.homePage?.featuredArea) : undefined;
+const otherAreas = featured ? areas.filter(area => area.id !== featured.id) : areas;
+const title = home ? siteConfig.brand.name : currentCategory?.title ?? "All areas";
+const description = currentCategory?.summary ?? siteConfig.brand.description;
+const Heading = featured ? "h2" : "h1";
+---
+
+<BaseLayout title={title} description={description}>
+  <section class="page-shell portfolio-directory">
+    {featured && <AreaCard area={featured} featured />}
+    <header class="portfolio-directory-heading">
+      <Heading>{home ? (featured ? "More to explore" : "Selected work") : title}</Heading>
+      {home ? <a href="/areas">Browse all areas <span aria-hidden="true">↗</span></a> : <span>{areas.length} {areas.length === 1 ? "area" : "areas"}</span>}
+    </header>
+    <div class="portfolio-grid">
+      {otherAreas.map(area => <AreaCard area={area} />)}
+    </div>
+    {areas.length === 0 && <p class="portfolio-empty">No {title.toLowerCase()} published yet.</p>}
+    {home && <UpdatesSection showEmpty />}
+  </section>
+</BaseLayout>

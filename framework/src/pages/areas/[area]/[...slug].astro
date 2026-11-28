@@ -1,0 +1,30 @@
+---
+import { getCollection, render } from "astro:content";
+import AreaLayout from "../../../layouts/AreaLayout.astro";
+import { areaTitle, getAreaEntries, getAreaEntry, getAreas } from "../../../core/content/areas";
+import { getAreaConfig } from "../../../core/config/site";
+
+export async function getStaticPaths() {
+  const areas = await getCollection("areas");
+  return getAreas().flatMap((area) =>
+    getAreaEntries(areas, area.id)
+      .filter((entry) => entry.ref.slug.length > 0)
+      .map(({ ref }) => ({
+        params: { area: area.id, slug: ref.slug },
+      })),
+  );
+}
+
+const { area, slug } = Astro.params;
+const areaConfig = getAreaConfig(area ?? "");
+const allAreas = await getCollection("areas");
+const entry = getAreaEntry(allAreas, area ?? "", slug ?? "");
+if (!entry) {
+  return Astro.redirect(`/areas/${area}`);
+}
+const { Content, headings } = await render(entry.entry);
+---
+
+<AreaLayout areaId={area ?? ""} title={areaTitle(entry.entry)} summary={entry.entry.data.summary ?? areaConfig?.summary} headings={headings} organization={entry.entry.data.organization} role={entry.entry.data.role} period={entry.entry.data.period} subtitle={entry.entry.data.subtitle} isChildPage>
+  <Content />
+</AreaLayout>

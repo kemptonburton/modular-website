@@ -1,0 +1,24 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getCustomPageConfig } from "../core/config/site";
+import siteConfig from "../core/config/site";
+import CustomReactPage from "../core/components/CustomReactPage";
+
+export async function getStaticPaths() {
+  return (siteConfig.customPages ?? []).map((page) => ({
+    params: { custom: page.route.replace(/^\/+|\/+$/g, "") },
+    props: { route: page.route },
+  }));
+}
+
+const { route } = Astro.props;
+const page = getCustomPageConfig(route);
+if (!page) {
+  return Astro.redirect("/");
+}
+
+---
+
+<BaseLayout title={page.title}>
+  <CustomReactPage client:only="react" component={page.component} />
+</BaseLayout>

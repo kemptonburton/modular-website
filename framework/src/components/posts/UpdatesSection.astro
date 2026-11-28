@@ -1,0 +1,16 @@
+---
+import UpdateList from "./UpdateList.astro";
+import { postsUrl } from "../../core/content/posts";
+import { getPublishedUpdates } from "../../core/content/updates";
+interface Props { area?: string; showEmpty?: boolean; limit?: number }
+const { area, showEmpty = false, limit = 3 } = Astro.props;
+const allUpdates = await getPublishedUpdates(area);
+const updates = allUpdates.slice(0, limit);
+---
+{(updates.length > 0 || showEmpty) && <section class="posts-section" aria-label="Recent updates" id="recent-updates">
+  <header class="portfolio-directory-heading">
+    <h2>Recent updates</h2>
+    <div class="updates-links"><a href={postsUrl(area)}>View posts <span aria-hidden="true">↗</span></a>{allUpdates.some(update => update.kind === "release") && <a href="/releases">View releases <span aria-hidden="true">↗</span></a>}</div>
+  </header>
+  {updates.length ? <UpdateList updates={updates} /> : <p class="posts-empty">No updates yet.</p>}
+</section>}

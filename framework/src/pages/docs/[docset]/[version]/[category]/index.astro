@@ -1,0 +1,26 @@
+---
+import { getCollection } from "astro:content";
+import {
+  getCategoryLandingUrl,
+  getDocCategories,
+  getDocsets,
+  getDocVersions,
+} from "../../../../../core/content/docs";
+
+export async function getStaticPaths() {
+  const docs = await getCollection("docs");
+  return getDocsets().flatMap((docset) =>
+    getDocVersions(docs, docset.id).flatMap((version) =>
+      getDocCategories(docs, docset.id, version).map((category) => ({
+        params: { docset: docset.id, version, category },
+      })),
+    ),
+  );
+}
+
+const docs = await getCollection("docs");
+const { docset, version, category } = Astro.params;
+return Astro.redirect(
+  (docset && version && category && getCategoryLandingUrl(docs, docset, version, category)) ?? "/docs",
+);
+---

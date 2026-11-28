@@ -1,0 +1,52 @@
+---
+import NavigationPanel from "../navigation/NavigationPanel.astro";
+interface Props { headings: Array<{ depth: number; slug: string; text: string }>; overviewId: string; headingSelector?: string }
+const { headings, overviewId, headingSelector = ".docs-prose :is(h1,h2,h3,h4,h5,h6)[id]" } = Astro.props;
+const baseDepth = Math.min(...headings.map(heading => heading.depth), 6);
+---
+<NavigationPanel title="On this page">
+  <nav class="reading-toc" aria-label="On this page" data-reading-toc data-overview-id={overviewId} data-heading-selector={headingSelector}>
+    <a href={`#${overviewId}`} data-reading-toc-link aria-current="location">Overview</a>
+    {headings.map(heading => <a href={`#${heading.slug}`} data-reading-toc-link style={`--toc-indent:${(heading.depth - baseDepth) * .7}rem`}>{heading.text}</a>)}
+  </nav>
+  <a slot="footer" class="reading-toc-top" href={`#${overviewId}`}>Back to top ↑</a>
+</NavigationPanel>
+<script>
+  let cleanup: (() => void) | undefined;
+  function initializeToc() {
+    cleanup?.();
+    const root = document.querySelector<HTMLElement>("[data-reading-toc]");
+    const article = document.getElementById(root?.dataset.overviewId ?? "");
+    if (!root || !article) return;
+    const headings = Array.from(article.querySelectorAll<HTMLElement>(root.dataset.headingSelector ?? ".docs-prose :is(h1,h2,h3,h4,h5,h6)[id]"));
+    const depth = Math.min(...headings.map(heading => Number(heading.tagName[1])), 6);
+    const targets = [article, ...headings];
+    root.replaceChildren(...targets.map((target, index) => {
+      const link = document.createElement("a");
+      link.href = `#${target.id}`;
+      link.dataset.readingTocLink = "";
+      link.textContent = index ? target.textContent : "Overview";
+      link.style.setProperty("--toc-indent", `${index ? (Number(target.tagName[1]) - depth) * .7 : 0}rem`);
+      return link;
+    }));
+    const links = Array.from(root.querySelectorAll<HTMLAnchorElement>("[data-reading-toc-link]"));
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      let active = article;
+      for (const target of targets) if (target.getBoundingClientRect().top <= 150) active = target;
+      links.forEach((link, index) => {
+        if (targets[index] === active) link.setAttribute("aria-current", "location"); else link.removeAttribute("aria-current");
+      });
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    cleanup = () => { window.removeEventListener("scroll", schedule); window.removeEventListener("resize", schedule); cancelAnimationFrame(frame); };
+    update();
+  }
+  document.addEventListener("astro:page-load", initializeToc);
+  document.addEventListener("reading:contents-changed", initializeToc);
+  document.addEventListener("astro:before-swap", () => cleanup?.());
+  initializeToc();
+</script>

@@ -1,0 +1,7 @@
+---
+import { getCollection } from "astro:content";
+import { getDocsLandingUrl } from "../../core/content/docs";
+
+const docs = await getCollection("docs");
+return Astro.redirect(getDocsLandingUrl(docs) ?? "/");
+---

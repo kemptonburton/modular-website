@@ -1,0 +1,120 @@
+---
+interface Props { sidebarWidth?: string; contentWidth?: string; class?: string }
+const { sidebarWidth = "13.5rem", contentWidth = "46rem", class: className } = Astro.props;
+const hasExplorer = Astro.slots.has("explorer");
+const hasContents = Astro.slots.has("contents");
+---
+<div class:list={["reading-shell", "centered-page", className]} style={{"--reading-sidebar-width": hasExplorer ? sidebarWidth : "0px", "--reading-toc-width": hasContents ? "13.5rem" : "0px", "--reading-content-width": contentWidth}}>
+  {(hasExplorer || hasContents) && <nav class="reading-mobile-navigation" aria-label="Reading navigation">
+    {hasExplorer && <button type="button" class="reading-mobile-trigger" data-reading-drawer-open="explorer" aria-label="Open explorer" title="Explore" aria-expanded="false" aria-controls="reading-explorer-drawer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
+    </button>}
+    {hasContents && <button type="button" class="reading-mobile-trigger" data-reading-drawer-open="toc" aria-label="Open page contents" title="On this page" aria-expanded="false" aria-controls="reading-toc-drawer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 5h14M5 10h14M5 15h9M5 20h9" /></svg>
+    </button>}
+  </nav>}
+  {(hasExplorer || hasContents) && <button type="button" class="reading-drawer-backdrop" data-reading-drawer-close aria-label="Close navigation"></button>}
+  {hasExplorer && <aside class="reading-shell-explorer" id="reading-explorer-drawer" data-reading-drawer="explorer" aria-label="Explore the site" tabindex="-1">
+    <div class="reading-mobile-drawer-header"><span>Explore</span><button type="button" data-reading-drawer-close aria-label="Close explorer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button></div>
+    <slot name="explorer" />
+  </aside>}
+  {hasContents && <aside class="reading-shell-toc" id="reading-toc-drawer" data-reading-drawer="toc" aria-label="Page contents" tabindex="-1">
+    <div class="reading-mobile-drawer-header"><span>On this page</span><button type="button" data-reading-drawer-close aria-label="Close page contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button></div>
+    <slot name="contents" />
+  </aside>}
+  <div class="reading-shell-content centered-page-content"><slot /></div>
+</div>
+
+<script>
+  function initializeReadingDrawers() {
+    document.querySelectorAll<HTMLElement>(".reading-shell").forEach(shell => {
+      if (shell.dataset.readingDrawerBound) return;
+      shell.dataset.readingDrawerBound = "true";
+      const triggers = Array.from(shell.querySelectorAll<HTMLButtonElement>("[data-reading-drawer-open]"));
+      const drawers = Array.from(shell.querySelectorAll<HTMLElement>("[data-reading-drawer]"));
+      const media = window.matchMedia("(min-width: 1100px)");
+      const lifecycle = new AbortController();
+      const { signal } = lifecycle;
+      const updateHeaderOffset = () => {
+        const header = document.querySelector<HTMLElement>(".site-header");
+        document.documentElement.style.setProperty("--site-header-height", `${header?.getBoundingClientRect().height ?? 56}px`);
+      };
+      const updateFooterGutters = () => {
+        if (!media.matches) {
+          document.documentElement.classList.remove("reading-rails-measured");
+          document.documentElement.style.removeProperty("--reading-footer-left-edge");
+          document.documentElement.style.removeProperty("--reading-footer-right-edge");
+          return;
+        }
+        const explorer = shell.querySelector<HTMLElement>(".reading-shell-explorer");
+        const toc = shell.querySelector<HTMLElement>(".reading-shell-toc");
+        const gutter = 20;
+        const left = explorer ? explorer.getBoundingClientRect().right + gutter : gutter;
+        const right = toc ? document.documentElement.clientWidth - toc.getBoundingClientRect().left + gutter : gutter;
+        const clearance = Math.max(left, right);
+        document.documentElement.style.setProperty("--reading-footer-left-edge", `${clearance}px`);
+        document.documentElement.style.setProperty("--reading-footer-right-edge", `${clearance}px`);
+        document.documentElement.classList.add("reading-rails-measured");
+      };
+      let returnFocus: HTMLButtonElement | undefined;
+      const close = () => {
+        drawers.forEach(drawer => drawer.removeAttribute("data-reading-drawer-active"));
+        triggers.forEach(trigger => trigger.setAttribute("aria-expanded", "false"));
+        if (!media.matches) drawers.forEach(drawer => { drawer.setAttribute("inert", ""); drawer.setAttribute("aria-hidden", "true"); });
+        document.documentElement.classList.remove("reading-drawer-open");
+        returnFocus?.focus();
+        returnFocus = undefined;
+      };
+      const open = (name: string, trigger: HTMLButtonElement) => {
+        const drawer = drawers.find(candidate => candidate.dataset.readingDrawer === name);
+        if (!drawer) return;
+        drawers.forEach(candidate => candidate.toggleAttribute("data-reading-drawer-active", candidate === drawer));
+        drawers.forEach(candidate => {
+          if (candidate === drawer) { candidate.removeAttribute("inert"); candidate.removeAttribute("aria-hidden"); }
+          else { candidate.setAttribute("inert", ""); candidate.setAttribute("aria-hidden", "true"); }
+        });
+        triggers.forEach(candidate => candidate.setAttribute("aria-expanded", String(candidate === trigger)));
+        document.documentElement.classList.add("reading-drawer-open");
+        returnFocus = trigger;
+        drawer.querySelector<HTMLButtonElement>("[data-reading-drawer-close]")?.focus();
+        if (name === "explorer") drawer.querySelector("[data-file-explorer]")?.dispatchEvent(new Event("reading:explorer-open"));
+      };
+      triggers.forEach(trigger => trigger.addEventListener("click", () => {
+        const name = trigger.dataset.readingDrawerOpen!;
+        if (trigger.getAttribute("aria-expanded") === "true") close(); else open(name, trigger);
+      }, { signal }));
+      shell.querySelectorAll<HTMLElement>("[data-reading-drawer-close]").forEach(control => control.addEventListener("click", close, { signal }));
+      shell.addEventListener("click", event => {
+        if (window.matchMedia("(min-width: 1100px)").matches) return;
+        const target = event.target as Element;
+        if (target.closest("[data-reading-drawer-open]")) return;
+        if (target.closest("[data-reading-drawer-close]")) return;
+        if (target.closest("[data-reading-drawer] a")) { close(); return; }
+        if (target.closest("[data-reading-drawer]")) return;
+        close();
+      }, { signal });
+      document.addEventListener("keydown", event => { if (event.key === "Escape") close(); }, { signal });
+      const syncViewport = () => {
+        if (media.matches) {
+          close();
+          drawers.forEach(drawer => { drawer.removeAttribute("inert"); drawer.removeAttribute("aria-hidden"); });
+          document.documentElement.classList.remove("reading-drawer-open");
+        } else close();
+        updateFooterGutters();
+      };
+      media.addEventListener("change", syncViewport, { signal });
+      window.addEventListener("resize", () => { updateHeaderOffset(); updateFooterGutters(); }, { passive: true, signal });
+      document.addEventListener("astro:before-swap", () => {
+        close();
+        lifecycle.abort();
+        document.documentElement.classList.remove("reading-rails-measured");
+        document.documentElement.style.removeProperty("--reading-footer-left-edge");
+        document.documentElement.style.removeProperty("--reading-footer-right-edge");
+      }, { once: true, signal });
+      updateHeaderOffset();
+      syncViewport();
+    });
+  }
+  document.addEventListener("astro:page-load", initializeReadingDrawers);
+  initializeReadingDrawers();
+</script>

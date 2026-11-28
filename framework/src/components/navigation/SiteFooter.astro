@@ -1,0 +1,205 @@
+---
+import siteConfig from "../../core/config/site";
+import type { UpdateEntry } from "../../core/content/updates";
+
+interface FooterArea {
+  id: string;
+  title: string;
+}
+
+interface Props {
+  areas: FooterArea[];
+  updates: UpdateEntry[];
+}
+
+const { areas, updates } = Astro.props;
+const year = new Date().getUTCFullYear();
+---
+
+<footer class="site-footer">
+  <div class="page-shell">
+    <div class="site-footer-columns">
+      <section class="site-footer-intro">
+        <a class="site-footer-name" href="/">{siteConfig.brand.name}</a>
+        <p>{siteConfig.brand.description}</p>
+        <div class="site-footer-meta"><span>© {year}</span><a href="#top">Top ↑</a></div>
+      </section>
+
+      {areas.length > 0 && <nav class="site-footer-column" aria-label="Areas">
+        <h2>Areas</h2>
+        <a href="/areas">All areas</a>
+        {areas.slice(0, 3).map((area) => <a href={`/areas/${area.id}`}>{area.title}</a>)}
+      </nav>}
+
+      <nav class="site-footer-column" aria-label="Recent updates">
+        <h2>Recent updates</h2>
+        {updates.length > 0 ? (
+          updates.slice(0, 3).map(update => <a href={update.href}>{update.title}</a>)
+        ) : <span class="site-footer-empty">No updates yet</span>}
+      </nav>
+
+      <nav class="site-footer-column" aria-label="About and social links">
+        <h2>Elsewhere</h2>
+        {(siteConfig.header?.navigation ?? []).map(item => <a href={item.href}>{item.label}</a>)}
+        <a href="/posts">All posts</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+<style is:global>
+  .site-footer {
+    margin-top: auto;
+    border-top: 1px solid var(--border);
+    background: color-mix(in oklab, var(--background) 95%, transparent);
+  }
+
+  .site-footer-columns {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1.55fr) repeat(3, minmax(8rem, 1fr));
+    gap: 1.5rem clamp(1.5rem, 4vw, 4rem);
+    padding-block: 1.65rem;
+  }
+
+  .site-footer-name {
+    display: inline-block;
+    color: var(--foreground);
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
+  }
+
+  .site-footer-intro p {
+    margin-top: 0.45rem;
+    color: var(--muted-foreground);
+    font-size: 0.76rem;
+    line-height: 1.5;
+  }
+
+  .site-footer-meta {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 0.9rem;
+    color: var(--muted-foreground);
+    font-size: 0.7rem;
+  }
+
+  .site-footer-meta a,
+  .site-footer-column a {
+    color: var(--muted-foreground);
+    font-size: 0.76rem;
+    line-height: 1.4;
+  }
+
+  .site-footer-meta a:hover,
+  .site-footer-column a:hover {
+    color: var(--foreground);
+  }
+
+  .site-footer-column {
+    display: grid;
+    align-content: start;
+    gap: 0.43rem;
+  }
+
+  .site-footer-column h2 {
+    margin: 0 0 0.25rem;
+    color: var(--foreground);
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .site-footer-column a {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .site-footer-empty {
+    color: var(--muted-foreground);
+    font-size: 0.78rem;
+  }
+
+  body.landing-shell .site-footer {
+    --background: #080808;
+    --foreground: #f5f5f5;
+    --card: #111;
+    --muted-foreground: #a3a3a3;
+    --border: #303030;
+    background: #080808;
+  }
+
+  @media (max-width: 720px) {
+    .site-footer-columns {
+      grid-template-columns: minmax(11rem, 1.4fr) 1fr 1fr;
+    }
+
+    .site-footer-column:last-child {
+      grid-column: 2 / -1;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .site-footer-columns {
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+
+    .site-footer-intro {
+      grid-column: 1 / -1;
+    }
+
+    .site-footer-column:last-child {
+      grid-column: auto;
+    }
+  }
+
+  /* Reading pages keep their navigation rails fixed at either side of the article.
+     Keep this footer within the article's visual column so it does not run beneath them. */
+  @media (min-width: 1100px) {
+    body:has(.reading-shell) .site-footer {
+      --reading-footer-left-edge-value: var(--reading-footer-left-edge, 1.25rem);
+      --reading-footer-right-edge-value: var(--reading-footer-right-edge, 1.25rem);
+      width: min(51rem, calc(100% - 2 * max(var(--reading-footer-left-edge-value), var(--reading-footer-right-edge-value))));
+      margin-inline: auto;
+      border-top: 0;
+      background: transparent;
+      container: reading-footer / inline-size;
+    }
+
+    body:has(.reading-shell) .site-footer > .page-shell {
+      max-width: none;
+      padding-inline: 1.25rem;
+    }
+
+    body:has(.reading-shell) .site-footer-columns {
+      position: relative;
+    }
+
+    body:has(.reading-shell) .site-footer-columns::before {
+      position: absolute;
+      top: 0;
+      right: 0;
+      left: 0;
+      height: 1px;
+      content: "";
+      background: linear-gradient(90deg, transparent, var(--border) 10%, var(--border) 90%, transparent);
+    }
+
+    /* Keep equal clearance on both sides, including when the explorer is wider. */
+    html.reading-rails-measured body:has(.reading-shell) .site-footer {
+      --reading-footer-left-edge-value: var(--reading-footer-left-edge);
+      --reading-footer-right-edge-value: var(--reading-footer-right-edge);
+    }
+
+    @container reading-footer (max-width: 48rem) {
+      body:has(.reading-shell) .site-footer-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  }
+</style>

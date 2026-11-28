@@ -1,0 +1,146 @@
+<dialog class="markdown-image-dialog" aria-label="Image preview" data-markdown-image-dialog>
+  <button type="button" data-image-close autofocus aria-label="Close image preview">Close ×</button>
+  <div class="image-viewer-viewport" data-image-viewport tabindex="0" role="region" aria-label="Image. Scroll or pinch to zoom; drag or use arrow keys to pan. Double-click to toggle actual size.">
+    <img alt="" draggable="false" data-image-preview />
+  </div>
+</dialog>
+
+<script>
+  let cleanup: (() => void) | undefined;
+  function initializeImageViewer() {
+    cleanup?.();
+    const dialog = document.querySelector<HTMLDialogElement>("[data-markdown-image-dialog]");
+    const preview = dialog?.querySelector<HTMLImageElement>("[data-image-preview]");
+    const viewport = dialog?.querySelector<HTMLElement>("[data-image-viewport]");
+    if (!dialog || !preview || !viewport) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let scale = 1, fitScale = 1, x = 0, y = 0;
+    let returnFocus: HTMLElement | null = null;
+    const pointers = new Map<number, { x: number; y: number }>();
+    const bounds = () => ({ width: viewport.clientWidth, height: viewport.clientHeight });
+    const render = () => {
+      const { width, height } = bounds();
+      const imageWidth = preview.naturalWidth * scale;
+      const imageHeight = preview.naturalHeight * scale;
+      x = imageWidth <= width ? (width - imageWidth) / 2 : Math.min(0, Math.max(width - imageWidth, x));
+      y = imageHeight <= height ? (height - imageHeight) / 2 : Math.min(0, Math.max(height - imageHeight, y));
+      preview.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+      viewport.toggleAttribute("data-pannable", imageWidth > width + 1 || imageHeight > height + 1);
+    };
+    const fit = () => {
+      if (!dialog.open || !preview.naturalWidth) return;
+      fitScale = Math.min(1, document.documentElement.clientWidth * .94 / preview.naturalWidth, window.innerHeight * .92 / preview.naturalHeight);
+      dialog.style.width = `${preview.naturalWidth * fitScale}px`;
+      dialog.style.height = `${preview.naturalHeight * fitScale}px`;
+      scale = fitScale;
+      render();
+    };
+    const zoom = (next: number, anchorX?: number, anchorY?: number) => {
+      if (!preview.naturalWidth) return;
+      const { width, height } = bounds();
+      const ax = anchorX ?? width / 2, ay = anchorY ?? height / 2;
+      const nextScale = Math.min(4, Math.max(fitScale, next));
+      x = ax - (ax - x) * nextScale / scale;
+      y = ay - (ay - y) * nextScale / scale;
+      scale = nextScale;
+      render();
+    };
+    const point = (event: PointerEvent | MouseEvent | WheelEvent) => {
+      const rect = viewport.getBoundingClientRect();
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    };
+    const pair = () => {
+      const [a, b] = [...pointers.values()];
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) };
+    };
+    preview.addEventListener("load", fit, { signal });
+    document.addEventListener("click", (event) => {
+      if (!(event.target instanceof Element)) return;
+      const button = event.target.closest<HTMLElement>("[data-image-zoom]");
+      const image = button?.querySelector("img");
+      const source = button?.dataset.imageZoomSrc || image?.currentSrc || image?.src;
+      if (!source) return;
+      returnFocus = button;
+      preview.style.visibility = "hidden";
+      preview.src = source;
+      preview.alt = button?.dataset.imageZoomAlt || image?.alt || "Image";
+      dialog.showModal();
+      // A cached image may already be decoded, without another load event.
+      if (preview.complete && preview.naturalWidth) { fit(); preview.style.visibility = ""; }
+    }, { signal });
+    preview.addEventListener("load", () => { preview.style.visibility = ""; }, { signal });
+    dialog.querySelector("[data-image-close]")?.addEventListener("click", () => dialog.close(), { signal });
+    dialog.addEventListener("click", event => {
+      if (event.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+    }, { signal });
+    dialog.addEventListener("close", () => {
+      pointers.clear();
+      viewport.removeAttribute("data-dragging");
+      returnFocus?.focus({ preventScroll: true });
+      returnFocus = null;
+    }, { signal });
+    viewport.addEventListener("wheel", event => {
+      event.preventDefault();
+      const p = point(event);
+      zoom(scale * Math.exp(-Math.max(-100, Math.min(100, event.deltaY)) * .005), p.x, p.y);
+    }, { passive: false, signal });
+    viewport.addEventListener("dblclick", event => {
+      const p = point(event);
+      zoom(scale > fitScale + .01 ? fitScale : Math.max(1, fitScale * 2), p.x, p.y);
+    }, { signal });
+    viewport.addEventListener("pointerdown", event => {
+      if (event.button !== 0) return;
+      viewport.focus({ preventScroll: true });
+      pointers.set(event.pointerId, point(event));
+      viewport.setPointerCapture(event.pointerId);
+      viewport.setAttribute("data-dragging", "");
+    }, { signal });
+    viewport.addEventListener("pointermove", event => {
+      const previous = pointers.get(event.pointerId);
+      if (!previous) return;
+      const before = pointers.size >= 2 ? pair() : null;
+      const next = point(event);
+      pointers.set(event.pointerId, next);
+      if (before) {
+        const after = pair();
+        zoom(scale * after.distance / Math.max(1, before.distance), before.x, before.y);
+        x += after.x - before.x;
+        y += after.y - before.y;
+      } else {
+        x += next.x - previous.x;
+        y += next.y - previous.y;
+      }
+      render();
+    }, { signal });
+    const release = (event: PointerEvent) => {
+      pointers.delete(event.pointerId);
+      if (!pointers.size) viewport.removeAttribute("data-dragging");
+    };
+    viewport.addEventListener("pointerup", release, { signal });
+    viewport.addEventListener("pointercancel", release, { signal });
+    viewport.addEventListener("lostpointercapture", release, { signal });
+    dialog.addEventListener("keydown", event => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "+" || event.key === "=") zoom(scale * 1.25);
+      else if (event.key === "-") zoom(scale / 1.25);
+      else if (event.key === "0") fit();
+      else if (event.key === "1") zoom(1);
+      else if (event.key.startsWith("Arrow")) {
+        if (event.key === "ArrowLeft") x += 60;
+        else if (event.key === "ArrowRight") x -= 60;
+        else if (event.key === "ArrowUp") y += 60;
+        else if (event.key === "ArrowDown") y -= 60;
+        render();
+      } else return;
+      event.preventDefault();
+    }, { signal });
+    window.addEventListener("resize", fit, { signal });
+    cleanup = () => { controller.abort(); dialog.close(); };
+  }
+  document.addEventListener("astro:page-load", initializeImageViewer);
+  document.addEventListener("astro:before-swap", () => cleanup?.());
+  initializeImageViewer();
+</script>

@@ -1,0 +1,61 @@
+---
+import BaseLayout from "./BaseLayout.astro";
+import FileExplorer from "../components/navigation/FileExplorer.astro";
+import ReadingShell from "../components/navigation/ReadingShell.astro";
+import MarkdownContent from "../components/markdown/MarkdownContent.astro";
+import MarkdownTableOfContents from "../components/markdown/MarkdownTableOfContents.astro";
+import UpdatesSection from "../components/posts/UpdatesSection.astro";
+import { getSiteExplorerSections } from "../lib/explorer";
+import { getAreaConfig } from "../core/config/site";
+import { areaCategoryUrl, getAreaCategory, getAreaLandingUrl } from "../core/content/areas";
+import "../styles/areas.css";
+
+interface Props {
+  areaId: string;
+  title: string;
+  summary?: string;
+  headings?: Array<{ depth: number; slug: string; text: string }>;
+  organization?: string;
+  role?: string;
+  period?: string;
+  subtitle?: string;
+  isChildPage?: boolean;
+}
+const { areaId, title, summary, headings = [], organization, role, period, subtitle, isChildPage = false } = Astro.props;
+const explorerSections = await getSiteExplorerSections();
+const area = getAreaConfig(areaId);
+const category = area ? getAreaCategory(area.category) : undefined;
+const documentHasTitle = headings.some((heading) => heading.depth === 1);
+---
+
+<BaseLayout title={title} description={summary}>
+  <ReadingShell>
+    <FileExplorer slot="explorer" sections={explorerSections} persistKey="site" label="Site explorer" searchPlaceholder="Find an area…">
+      <a slot="controls" class="reading-explorer-home" href="/areas">All areas ↗</a>
+    </FileExplorer>
+    <MarkdownTableOfContents slot="contents" headings={headings} overviewId="area-overview" />
+    <article class="area-reading-article" id="area-overview">
+      <header class="area-reading-header">
+        <nav class="area-breadcrumbs" aria-label="Breadcrumb">
+          <a href="/areas">Areas</a>
+          {category && <><span aria-hidden="true">/</span><a href={areaCategoryUrl(category.id)}>{category.title}</a></>}
+          {isChildPage && area && <><span aria-hidden="true">/</span><a href={getAreaLandingUrl(areaId)}>{area.title}</a></>}
+        </nav>
+        {!documentHasTitle && <>
+          <h1>{title}</h1>
+          {summary && <p class="area-reading-summary">{summary}</p>}
+          {subtitle && <p class="area-reading-subtitle">{subtitle}</p>}
+          {(organization || role || period) && <dl class="area-project-details">
+            {organization && <div><dt>Organization</dt><dd>{organization}</dd></div>}
+            {role && <div><dt>Role</dt><dd>{role}</dd></div>}
+            {period && <div><dt>Period</dt><dd>{period}</dd></div>}
+          </dl>}
+        </>}
+      </header>
+      <MarkdownContent><slot /></MarkdownContent>
+      <slot name="pages" />
+      {!isChildPage && <UpdatesSection area={areaId} />}
+      <footer class="area-reading-footer"><a href={category ? areaCategoryUrl(category.id) : "/areas"}>← All {category?.title.toLowerCase() ?? "areas"}</a><a href="#area-overview">Back to top ↑</a></footer>
+    </article>
+  </ReadingShell>
+</BaseLayout>

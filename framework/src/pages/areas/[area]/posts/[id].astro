@@ -1,0 +1,12 @@
+---
+import PostPage from "../../../../components/posts/PostPage.astro";
+import { getPublishedPosts } from "../../../../core/content/posts";
+
+export async function getStaticPaths() {
+  return (await getPublishedPosts()).filter(post => post.data.area).map(post => ({
+    params: { area: post.data.area, id: post.id }, props: { post },
+  }));
+}
+const { post } = Astro.props;
+---
+<PostPage post={post} />

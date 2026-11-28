@@ -1,0 +1,32 @@
+---
+import type { CollectionEntry } from "astro:content";
+import { getAreaConfig } from "../../core/config/site";
+import { getAreaLandingUrl } from "../../core/content/areas";
+import { postUrl, formatPostDate } from "../../core/content/posts";
+import { firstPostImage } from "../../core/content/postImages.mjs";
+import { contentAssetUrl } from "../../lib/content";
+import "../../styles/posts.css";
+interface Props { posts: CollectionEntry<"posts">[]; heading?: "h2" | "h3" }
+const { posts, heading: Heading = "h3" } = Astro.props;
+---
+<div class="post-list">
+  {posts.map(post => {
+    const area = post.data.area ? getAreaConfig(post.data.area) : undefined;
+    const image = firstPostImage(post.rendered?.html);
+    const thumbnail = image ? contentAssetUrl("posts", "posts", decodeURI(image.src)) : undefined;
+    return <article class:list={["post-row", thumbnail && "post-row--thumbnail"]} data-post-area={post.data.area ?? "general"}>
+      <time datetime={post.data.date.toISOString()}>{formatPostDate(post.data.date)}</time>
+      {thumbnail && <a class="post-thumbnail" href={postUrl(post.id, post.data.area)} aria-label={`Read ${post.data.title}`}>
+        <img src={thumbnail} alt={image?.alt ?? ""} loading="lazy" decoding="async" width="320" height="200" />
+      </a>}
+      <div>
+        <Heading class="post-title"><a href={postUrl(post.id, post.data.area)}>{post.data.title} <span aria-hidden="true">↗</span></a></Heading>
+        {post.data.summary && <p>{post.data.summary}</p>}
+        <div class="post-tags">
+          {area ? <a class="area-badge" href={getAreaLandingUrl(area.id)}>{area.title}</a> : <span class="area-badge">General</span>}
+          {post.data.tags.map(tag => <span class="area-badge">{tag}</span>)}
+        </div>
+      </div>
+    </article>;
+  })}
+</div>

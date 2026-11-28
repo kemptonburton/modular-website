@@ -1,0 +1,48 @@
+/* The same Markdown presentation is used by documentation and personal areas. */
+.docs-prose { font-size: 1rem; line-height: 1.85; overflow-wrap: break-word; }
+.docs-prose :is(p, li) { color: color-mix(in srgb, var(--foreground) 84%, var(--background)); line-height: inherit; }
+.docs-prose > p { margin-bottom: 1.15rem; }
+.docs-prose :is(p + p, p + ul, p + ol, ul + p, ol + p) { margin-top: 1.15rem; }
+.docs-prose :is(h1, h2, h3) { line-height: 1.3; text-wrap: balance; scroll-margin-top: 8rem; }
+.docs-prose h1 { margin-top: 3.25rem; margin-bottom: 1.1rem; font-size: 2.35rem; font-weight: 600; letter-spacing: -.035em; }
+.docs-prose h2 { margin-top: 3.25rem; margin-bottom: 1.1rem; font-size: 1.6rem; font-weight: 600; letter-spacing: -.025em; padding-top: .2rem; }
+.docs-prose h3 { margin-top: 2.2rem; margin-bottom: .8rem; font-size: 1.15rem; font-weight: 600; letter-spacing: -.015em; }
+.docs-prose :is(figure, p:has(> img), video) { margin-block: 1.8rem; }
+.docs-prose img { display: block; width: 100%; height: auto; max-width: 100%; max-height: none; margin: 0 auto; border: 0; border-radius: .6rem; }
+.docs-prose video { display: block; width: 100%; max-width: 100%; height: auto; object-fit: contain; margin-inline: auto; border-radius: .6rem; max-height: 36rem; background: #000; }
+.docs-prose :is(video, p:has(> video)) + p:has(> em:only-child) { margin-top: -.8rem; text-align: center; font-size: .78rem; color: var(--muted-foreground); }
+.docs-prose :is(video, p:has(> video)) + p > em:only-child { font-style: normal; }
+.docs-prose figcaption { color: var(--muted-foreground); font-size: .78rem; line-height: 1.65; text-align: center; margin: .75rem auto 0; max-width: 95%; text-wrap: pretty; }
+.docs-prose .markdown-image-gallery { display: grid; align-items: start; gap: 1.5rem; margin-block: 2rem; }
+.docs-prose .markdown-image-gallery figure { margin: 0; min-width: 0; }
+.docs-prose .markdown-image-gallery img { width: 100%; height: auto; background: transparent; }
+.docs-prose figure > button { display: block; width: 100%; cursor: zoom-in; border-radius: .6rem; }
+.docs-prose figure > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+.docs-prose .mermaid-diagram { min-width: 0; }
+.mermaid-chart { max-width: 100%; overflow-x: auto; scrollbar-width: thin; overscroll-behavior-x: contain; border-radius: .6rem; }
+.mermaid-chart:empty { display: none; }
+.mermaid-chart button { display: block; width: 100%; max-width: none; margin-inline: auto; border-radius: .6rem; padding: 0; text-align: initial; }
+.mermaid-chart svg { display: block; width: 100%; height: auto; max-width: none; }
+.mermaid-chart:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.mermaid-source { margin-top: .65rem; }
+.mermaid-source > summary { width: fit-content; color: var(--muted-foreground); font-size: .75rem; cursor: pointer; }
+.mermaid-source > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.mermaid-source .code-block-shell { margin-top: .75rem; }
+.docs-prose .mermaid-error { font-size: .8rem; color: var(--muted-foreground); margin-bottom: .65rem; }
+[data-image-zoom] { cursor: zoom-in; }
+button[data-image-zoom] { display: block; max-width: 100%; }
+button[data-image-zoom]:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+html:has(.markdown-image-dialog[open]) { overflow: hidden; }
+.markdown-image-dialog { max-width: 94vw; max-height: 92svh; padding: 0; margin: auto; background: transparent; color: #fff; border: 0; border-radius: .6rem; overflow: visible; }
+.markdown-image-dialog::backdrop { background: #000b; backdrop-filter: blur(4px); }
+.markdown-image-dialog [data-image-close] { position: absolute; z-index: 1; right: .65rem; top: .65rem; font-size: .8rem; padding: .4rem .65rem; border-radius: .4rem; background: #111c; color: #fff; }
+.markdown-image-dialog button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.image-viewer-viewport:focus-visible { outline: 2px solid #aaa; outline-offset: 3px; }
+.image-viewer-viewport { position: relative; overflow: hidden; width: 100%; height: 100%; border-radius: .6rem; touch-action: none; user-select: none; cursor: zoom-in; }
+.image-viewer-viewport[data-pannable] { cursor: grab; }
+.image-viewer-viewport[data-dragging] { cursor: grabbing; }
+.markdown-image-dialog img { position: absolute; display: block; top: 0; left: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; transform-origin: 0 0; pointer-events: none; }
+.docs-prose :is(h4, h5, h6) { margin-top: 1.8rem; margin-bottom: .75rem; font-size: 1rem; font-weight: 600; line-height: 1.4; letter-spacing: normal; text-transform: none; scroll-margin-top: 8rem; }
+.docs-prose :is(ul + ul, ul + ol, ol + ul, ol + ol) { margin-top: 1.15rem; }
+.docs-prose > :first-child { margin-top: 0; }
+@media (min-width: 600px) { .docs-prose .markdown-image-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

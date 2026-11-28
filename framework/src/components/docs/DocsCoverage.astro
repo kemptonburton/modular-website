@@ -1,0 +1,15 @@
+---
+import type { DocsCoverage } from "../../core/content/docsCoverage";
+
+interface Props { coverage: DocsCoverage; compact?: boolean; }
+const { coverage, compact = false } = Astro.props;
+---
+
+<section class:list={["grid gap-3", !compact && "sm:grid-cols-2 lg:grid-cols-3"]} aria-label="Versions covered by these docs">
+  {coverage.components.map((component) => (
+    <div class:list={["rounded-2xl border border-border/70 bg-background/45", compact ? "px-3 py-2" : "p-4"]}>
+      <p class="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">{component.label}</p>
+      <p class="mt-1 font-mono text-sm font-semibold text-foreground">{component.version}</p>
+    </div>
+  ))}
+</section>

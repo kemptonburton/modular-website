@@ -1,0 +1,42 @@
+---
+import { render, type CollectionEntry } from "astro:content";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import ReadingShell from "../../components/navigation/ReadingShell.astro";
+import FileExplorer from "../../components/navigation/FileExplorer.astro";
+import MarkdownContent from "../../components/markdown/MarkdownContent.astro";
+import MarkdownTableOfContents from "../../components/markdown/MarkdownTableOfContents.astro";
+import { getSiteExplorerSections } from "../../lib/explorer";
+import { getPublishedPosts, formatPostDate, postUrl, postsUrl } from "../../core/content/posts";
+import { getAreaConfig } from "../../core/config/site";
+import { getAreaLandingUrl } from "../../core/content/areas";
+import "../../styles/areas.css";
+import "../../styles/posts.css";
+interface Props { post: CollectionEntry<"posts"> }
+const { post } = Astro.props;
+const { Content, headings } = await render(post);
+const hasOverviewSection = headings.some(heading => heading.slug === "overview");
+const tocHeadings = hasOverviewSection ? headings.filter(heading => heading.slug !== "overview") : headings;
+const area = post.data.area ? getAreaConfig(post.data.area) : undefined;
+const postsHome = postsUrl(area?.id);
+const sections = area ? [
+  { id: "posts", title: "Posts", children: (await getPublishedPosts(area.id)).map(item => ({ id: item.id, title: item.data.title, href: postUrl(item.id, area.id) })) },
+] : await getSiteExplorerSections();
+---
+<BaseLayout title={post.data.title} description={post.data.summary} areaId={area?.id}>
+  <ReadingShell>
+    <FileExplorer slot="explorer" sections={sections} persistKey={area ? `posts-${area.id}` : "site"} label={area ? `${area.title} posts` : "Site explorer"} searchPlaceholder="Find a page…">
+      <a slot="controls" class="reading-explorer-home" href={postsHome}>All posts ↗</a>
+    </FileExplorer>
+    <MarkdownTableOfContents slot="contents" headings={tocHeadings} overviewId="post-overview" headingSelector={hasOverviewSection ? ".docs-prose :is(h1,h2,h3,h4,h5,h6)[id]:not(#overview)" : undefined} />
+    <article class="area-reading-article" id="post-overview">
+      <header class="area-reading-header">
+        <nav class="area-breadcrumbs" aria-label="Breadcrumb">{area && <><a href={getAreaLandingUrl(area.id)}>{area.title}</a><span aria-hidden="true">/</span></>}<a href={postsHome}>Posts</a></nav>
+        {!headings.some(heading => heading.depth === 1) && <h1>{post.data.title}</h1>}
+        {post.data.summary && <p class="area-reading-summary">{post.data.summary}</p>}
+        <div class="post-meta"><time datetime={post.data.date.toISOString()}>{formatPostDate(post.data.date)}</time><span class="area-badge">{area?.title ?? "General"}</span>{post.data.tags.map(tag => <span class="area-badge">{tag}</span>)}</div>
+      </header>
+      <MarkdownContent><Content /></MarkdownContent>
+      <footer class="area-reading-footer"><a href={postsHome}>← All posts</a><a href="#post-overview">Back to top ↑</a></footer>
+    </article>
+  </ReadingShell>
+</BaseLayout>
