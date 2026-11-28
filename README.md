@@ -40,7 +40,7 @@ Install a pinned framework commit in the website's `package.json`:
 ```json
 {
   "dependencies": {
-    "@kemptonburton/modular-website": "git+https://github.com/kemptonburton/modular-website.git#FULL_COMMIT_SHA"
+    "@kemptonburton/modular-website": "https://github.com/kemptonburton/modular-website/archive/FULL_COMMIT_SHA.tar.gz"
   },
   "scripts": {
     "framework:prepare": "modular-website prepare",
@@ -54,6 +54,9 @@ Install a pinned framework commit in the website's `package.json`:
   }
 }
 ```
+
+The public archive URL is pinned to an immutable Git commit. npm records its
+integrity hash in the lockfile, and Vercel does not need GitHub/SSH credentials.
 
 Use Node.js 22 or later and the Astro/React dependencies declared by the consuming
 website. Commit `package-lock.json`; a clean checkout uses `npm ci`, followed by
